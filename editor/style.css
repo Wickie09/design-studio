@@ -311,3 +311,19 @@ button.setbtn svg { width: 16px; height: 16px; }
 .kbd { min-width: 128px; }
 .rcorner svg { width: 11px; height: 11px; }
 .rcorner:hover { background: #8a1f33; color: #fff; }
+
+/* Claude link (web version) */
+.setbtn.claude.live { color: #fff; border-color: #2fbf71; }
+.setbtn.claude.live svg { stroke: #2fbf71; }
+.claude-state { flex: 1; font-size: 12px; }
+.claude-state::before { content: "●"; margin-right: 6px; color: var(--muted); }
+.claude-state.connected::before { color: #2fbf71; }
+.claude-state.connecting::before { color: #f5b942; }
+.claude-state.error::before { color: #ff5470; }
+#dlgBody .linkrow { display: flex; gap: 6px; }
+#dlgBody .linkrow input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+#dlgBody .note.err { color: #ff8a9b; }
+#dlgBody ol.steps { margin: 4px 0 8px; padding-left: 20px; line-height: 1.6; font-size: 12.5px; }
+#dlgBody code.cmd { font-size: 11px; word-break: break-all; user-select: all; }
+#dlgBody details { margin-top: 10px; font-size: 12px; }
+#dlgBody details summary { cursor: pointer; color: var(--muted); }

@@ -63,6 +63,9 @@ export async function ensureDocFonts(doc) {
 
 // ---------- images ----------
 const imgCache = new Map();
+// The web version keeps images in browser storage: it sets globalThis.DS_RESOLVE to turn
+// an /assets/... address into something an <img> can load.
+export const resolveSrc = async (src) => (globalThis.DS_RESOLVE ? globalThis.DS_RESOLVE(src) : src);
 export function loadImg(src) {
   if (imgCache.has(src)) return imgCache.get(src);
   const p = new Promise((resolve, reject) => {
@@ -70,7 +73,7 @@ export function loadImg(src) {
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => { imgCache.delete(src); reject(new Error('Could not load image ' + src)); };
-    img.src = src;
+    resolveSrc(src).then((u) => { img.src = u; }, (e) => { imgCache.delete(src); reject(e); });
   });
   imgCache.set(src, p);
   return p;

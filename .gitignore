@@ -8,3 +8,4 @@ settings.json
 Thumbs.db
 examples/e2e-snapshot.png
 release/
+.wrangler/

@@ -1,0 +1,14 @@
+{
+  "name": "design-studio-relay",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Connects Claude (remote MCP) to the Design Studio web editor open in your browser.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

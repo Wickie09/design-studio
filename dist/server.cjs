@@ -4178,7 +4178,7 @@ var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
 var ROOT = import_node_path.default.resolve(__dirname, "..");
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 var PORT = Number(process.env.CDS_PORT || 5178);
 var HOST = "127.0.0.1";
 var DATA_DIR = import_node_path.default.resolve(process.env.CDS_HOME || import_node_path.default.join(import_node_os.default.homedir(), "Documents", "Design Studio"));
@@ -4397,7 +4397,7 @@ async function pollinations(o, s) {
     seed: String(o.seed ?? Math.floor(Math.random() * 1e9))
   });
   if (o.negativePrompt) params.set("negative_prompt", o.negativePrompt);
-  const headers = { "User-Agent": "claude-design-studio" };
+  const headers = typeof globalThis.window === "undefined" ? { "User-Agent": "claude-design-studio" } : {};
   if (s.pollinationsToken) headers.Authorization = `Bearer ${s.pollinationsToken}`;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(o.prompt)}?${params}`;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -5017,7 +5017,7 @@ async function removeBackground(buf, method, s, renderer) {
 
 // src/server/tools.ts
 var text = (t, extra = []) => ({ content: [{ type: "text", text: t }, ...extra] });
-var EDITOR_URL = `http://localhost:${PORT}/`;
+var EDITOR_URL = globalThis.DS_EDITOR_URL || `http://localhost:${PORT}/`;
 function openInBrowser(url) {
   const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", '""', url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
   (0, import_node_child_process4.spawn)(cmd, args, { detached: true, stdio: "ignore", windowsHide: true }).unref();

@@ -1,218 +1,375 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Design Studio – free poster maker you can design with AI</title>
-<meta name="description" content="Design Studio is a free, open-source poster and social media design app for Windows. Design by hand like a small Photoshop or Canva, let Claude design for you, and add AI images.">
-<meta property="og:title" content="Design Studio – free poster maker you can design with AI">
-<meta property="og:description" content="Free, open-source poster and social media design app. Design by hand, or let Claude design for you.">
-<meta property="og:image" content="screenshot.jpg">
+<title>Design Studio – free poster editor you can design in with Claude</title>
+<meta name="description" content="Free, open-source poster and social media design app for Windows and the web. Design by hand, make AI images, or let Claude design with you.">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#0f1015; --panel:#181a22; --line:#2a2d3a; --text:#e9e9ee; --muted:#a0a3b1; --accent:#7c5cff; --accent2:#2a9bd8; }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
-  body { margin:0; font-family:Inter,system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
-  a { color:#a994ff; }
-  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
-  nav { display:flex; align-items:center; gap:24px; padding:18px 0; }
-  nav .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; color:var(--text); text-decoration:none; margin-right:auto; }
-  nav .brand img { width:34px; height:34px; }
-  nav a.link { color:var(--muted); text-decoration:none; font-weight:500; font-size:15px; }
-  nav a.link:hover { color:var(--text); }
-  .hero { text-align:center; padding:56px 0 30px; }
-  .hero h1 { font-size:clamp(36px,6vw,64px); line-height:1.08; margin:0 0 18px; letter-spacing:-1.5px; font-weight:800; }
-  .hero h1 span { background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .hero p.lead { font-size:19px; color:var(--muted); max-width:720px; margin:0 auto 30px; }
-  .btns { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
-  .btn { display:inline-flex; align-items:center; gap:10px; padding:15px 26px; border-radius:12px; font-weight:700; font-size:17px; text-decoration:none; border:1px solid var(--line); color:var(--text); background:var(--panel); }
-  .btn.primary { background:linear-gradient(135deg,var(--accent),#5a7dff); border:none; color:#fff; box-shadow:0 10px 30px rgba(124,92,255,.35); }
-  .btn:hover { filter:brightness(1.08); }
-  .small { font-size:14px; color:var(--muted); margin-top:14px; }
-  .shot { margin:44px auto 0; border-radius:16px; overflow:hidden; border:1px solid var(--line); box-shadow:0 30px 80px rgba(0,0,0,.55); }
-  .shot img { display:block; width:100%; height:auto; }
-  section { padding:70px 0 10px; }
-  h2 { font-size:34px; letter-spacing:-.6px; margin:0 0 10px; }
-  .sub { color:var(--muted); margin:0 0 30px; font-size:17px; max-width:760px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:16px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; }
-  .card h3 { margin:0 0 6px; font-size:18px; }
-  .card p { margin:0; color:var(--muted); font-size:15px; }
-  .card .ico { font-size:26px; margin-bottom:8px; }
-  ol.steps { list-style:none; counter-reset:s; padding:0; margin:0; display:grid; gap:14px; }
-  ol.steps > li { counter-increment:s; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px 18px 70px; position:relative; }
-  ol.steps > li::before { content:counter(s); position:absolute; left:20px; top:16px; width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:grid; place-items:center; font-weight:800; }
-  ol.steps b { color:#fff; }
-  ol.steps p { margin:4px 0 0; color:var(--muted); font-size:15px; }
-  code, pre { font-family:Consolas,ui-monospace,monospace; }
-  code { background:#232634; padding:2px 6px; border-radius:6px; font-size:.92em; }
-  pre { background:#12141b; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; font-size:14px; margin:10px 0 0; }
-  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px; }
-  th, td { text-align:left; padding:14px 16px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
-  tr:last-child td { border-bottom:none; }
-  .tag { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:700; }
-  .free { background:#123d2a; color:#7ee2a8; } .paid { background:#3d1f12; color:#ffb48a; } .plan { background:#1f2650; color:#a9b8ff; }
-  details { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:10px; }
-  summary { cursor:pointer; font-weight:600; }
-  details p { color:var(--muted); margin:10px 0 0; }
-  .cta { text-align:center; background:linear-gradient(135deg,rgba(124,92,255,.18),rgba(42,155,216,.14)); border:1px solid var(--line); border-radius:20px; padding:46px 24px; margin-top:70px; }
-  footer { color:var(--muted); font-size:14px; padding:40px 0 50px; text-align:center; }
-  footer p { margin:6px 0; }
+  :root {
+    --bg: #08090a; --bg2: #0e0f11; --panel: #121316; --line: #23252a; --line2: #2e3138;
+    --text: #f7f8f8; --muted: #8a8f98; --dim: #62666d; --green: #2fbf71;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  img { max-width: 100%; display: block; }
+  code, pre { font-family: var(--mono); }
+  code { font-size: .86em; background: var(--panel); border: 1px solid var(--line); padding: 1px 5px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* top bar */
+  nav.top { position: sticky; top: 0; z-index: 10; background: rgba(8,9,10,.82); backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+  nav.top.scrolled { border-bottom-color: var(--line); }
+  nav.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; text-decoration: none; letter-spacing: -0.02em; }
+  .brand img { width: 24px; height: 24px; border-radius: 6px; }
+  nav.top .links { display: flex; gap: 22px; }
+  nav.top .links a, .navlink { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500; transition: color .15s; }
+  nav.top .links a:hover, .navlink:hover { color: var(--text); }
+  nav.top .right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+
+  /* square buttons: solid white or outlined */
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; font: 500 14px var(--sans); letter-spacing: -0.01em;
+    text-decoration: none; border: 1px solid var(--line2); color: var(--text); background: transparent; cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; }
+  .btn:hover { border-color: #4a4e57; background: rgba(255,255,255,.03); }
+  .btn.solid { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.solid:hover { background: #d9dbdf; border-color: #d9dbdf; }
+  .btn.sm { height: 32px; padding: 0 14px; font-size: 13px; }
+  .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+  .btn:hover svg { transform: translateX(3px); }
+
+  /* hero */
+  .hero { position: relative; padding: 110px 0 70px; overflow: hidden; isolation: isolate; }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .55;
+    background-image: radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px); background-size: 6px 6px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 85% 20%, #000 10%, transparent 70%); mask-image: radial-gradient(ellipse 70% 60% at 85% 20%, #000 10%, transparent 70%); }
+  .eyebrow { font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; display: inline-flex; align-items: center; gap: 8px; }
+  .eyebrow i { width: 7px; height: 7px; background: var(--green); display: inline-block; }
+  h1 { font-size: clamp(44px, 7vw, 80px); line-height: 1.02; font-weight: 600; letter-spacing: -0.045em; margin: 18px 0 0; }
+  .g { color: #6b6f78; }
+  .hero-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-top: 44px; flex-wrap: wrap; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0; }
+  .lead b { color: var(--text); font-weight: 500; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .meta { margin-top: 18px; font: 12px var(--mono); color: var(--dim); }
+
+  /* product frame */
+  .frame { margin-top: 64px; border: 1px solid var(--line); background: var(--bg2); }
+  .bar { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--line); font: 11px var(--mono); color: var(--muted); }
+  .bar .d { width: 8px; height: 8px; background: #2a2d33; }
+  .bar .url { margin: 0 auto; border: 1px solid var(--line); padding: 3px 12px; }
+  .bar em { font-style: normal; margin-left: auto; }
+
+  /* sections */
+  section { padding: 110px 0 0; }
+  h2 { font-size: clamp(32px, 4.6vw, 48px); line-height: 1.08; font-weight: 600; letter-spacing: -0.035em; margin: 0; }
+  h2.center { text-align: center; }
+  .sub { color: var(--muted); font-size: 17px; max-width: 640px; margin: 16px 0 0; }
+  .sub b { color: var(--text); font-weight: 500; }
+  h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
+
+  /* feature tabs */
+  .tabs { display: grid; grid-template-columns: 300px 1fr; gap: 40px; margin-top: 60px; align-items: start; }
+  .tabs .side h3 { font-size: 22px; line-height: 1.3; margin-bottom: 34px; }
+  .tabs .side h3 span { color: var(--muted); }
+  .count { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--dim); margin-bottom: 12px; }
+  .count b { color: var(--text); font-weight: 500; }
+  .tabs ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  .tabs li button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 0 7px 16px; font-size: 14px; color: var(--muted); cursor: pointer; margin-left: -1px; border-left: 1px solid transparent; }
+  .tabs li button:hover { color: var(--text); }
+  .tabs li button.on { color: var(--text); font-weight: 500; border-left-color: var(--text); }
+  .more { display: inline-block; margin-top: 30px; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .more:hover { color: var(--text); }
+  .pane { border: 1px solid var(--line); background: var(--bg2); }
+  .pane .view { aspect-ratio: 16/10; overflow: hidden; }
+  .pane .view img { width: 100%; height: 100%; object-fit: cover; }
+  .pane .view pre { margin: 0; height: 100%; padding: 26px; font-size: 13px; line-height: 1.75; color: #c9ccd2; overflow: auto; }
+  .pane .cap { padding: 16px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; min-height: 76px; }
+  .pane .cap b { color: var(--text); font-weight: 500; }
+  pre .c { color: var(--dim); } pre .k { color: #c792ea; } pre .s { color: #a5e07e; } pre .n { color: #ffcb6b; }
+
+  /* desktop vs web */
+  .two { display: grid; grid-template-columns: 1fr 1fr; margin-top: 50px; border: 1px solid var(--line); }
+  .two > div { padding: 34px; }
+  .two > div + div { border-left: 1px solid var(--line); }
+  .tag { font: 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .two h3 { font-size: 24px; margin: 14px 0 8px; }
+  .two p { color: var(--muted); margin: 0 0 18px; font-size: 15px; }
+  .two ul { list-style: none; margin: 0 0 26px; padding: 0; font-size: 14px; }
+  .two li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; }
+  .two li span { color: var(--muted); text-align: right; }
+
+  /* grids */
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 50px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  .cell { padding: 26px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .cell .n { font: 12px var(--mono); color: var(--dim); display: block; margin-bottom: 18px; }
+  .cell p { color: var(--muted); font-size: 14px; margin: 0; }
+  .cell p b { color: var(--text); font-weight: 500; }
+  .cell pre { margin: 14px 0 0; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; white-space: pre-wrap; word-break: break-word; color: #c9ccd2; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 44px; font-size: 14px; }
+  th { text-align: left; font: 500 11px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .08em; padding: 0 16px 12px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 18px 16px 18px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+  td b { color: var(--text); font-weight: 500; }
+  .pill { font: 11px var(--mono); padding: 3px 8px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; background: currentColor; }
+  .pill.free { color: var(--green); background: rgba(47,191,113,.1); }
+  .pill.paid { color: #f5b942; background: rgba(245,185,66,.1); }
+  .pill.plan { color: #a78bfa; background: rgba(124,92,255,.12); }
+  .note { color: var(--dim); font-size: 13px; margin-top: 16px; max-width: 820px; }
+
+  .shots { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-top: 44px; align-items: center; }
+  .shots img { border: 1px solid var(--line); }
+
+  details { border-bottom: 1px solid var(--line); }
+  details:first-of-type { border-top: 1px solid var(--line); margin-top: 40px; }
+  summary { cursor: pointer; list-style: none; padding: 20px 0; font-weight: 500; display: flex; justify-content: space-between; gap: 20px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-family: var(--mono); color: var(--muted); }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--muted); margin: 0 0 20px; max-width: 760px; font-size: 15px; }
+
+  .cta { margin-top: 120px; padding: 90px 24px; text-align: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); position: relative; overflow: hidden; isolation: isolate; }
+  .cta::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background-image: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.2px); background-size: 6px 6px;
+    -webkit-mask-image: radial-gradient(ellipse 50% 70% at 50% 50%, #000, transparent 75%); mask-image: radial-gradient(ellipse 50% 70% at 50% 50%, #000, transparent 75%); }
+  .cta .btns { justify-content: center; margin-top: 30px; }
+  footer { padding: 40px 0 60px; color: var(--dim); font-size: 13px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 900px) {
+    nav.top .links { display: none; }
+    .tabs { grid-template-columns: 1fr; }
+    .two { grid-template-columns: 1fr; } .two > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .grid, .grid.three { grid-template-columns: 1fr 1fr; }
+    .shots { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid, .grid.three { grid-template-columns: 1fr; }
+    .hero { padding-top: 70px; }
+    .navlink { display: none; }
+    .two > div { padding: 24px; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav>
+
+<nav class="top">
+  <div class="wrap">
     <a class="brand" href="#"><img src="icon.png" alt="">Design Studio</a>
-    <a class="link" href="#features">Features</a>
-    <a class="link" href="#how">How to use</a>
-    <a class="link" href="#claude">With Claude</a>
-    <a class="link" href="#faq">FAQ</a>
-    <a class="link" href="https://github.com/Wickie09/design-studio">GitHub</a>
-  </nav>
-
-  <header class="hero">
-    <h1>Make posters in minutes.<br><span>By hand, or with AI.</span></h1>
-    <p class="lead">Design Studio is a <b>free, open-source</b> design app for posters, flyers and social media posts.
-      It works like a small Photoshop or Canva, and the AI assistant <b>Claude</b> can design in it with you.</p>
-    <div class="btns">
-      <a class="btn primary" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">⬇ Download for Windows</a>
-      <a class="btn" href="https://github.com/Wickie09/design-studio">★ Source code on GitHub</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#versions">Download</a>
+      <a href="#claude">Claude</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Wickie09/design-studio">GitHub</a>
     </div>
-    <p class="small">Version 0.2.0 · Windows 10 / 11 (64-bit) · about 120 MB · free forever, MIT licence</p>
-    <div class="shot"><img src="screenshot.jpg" alt="The Design Studio editor with a café poster open: layers on the left, the poster in the middle, settings on the right" width="2160" height="1350"></div>
-  </header>
-
-  <section id="what">
-    <h2>What is Design Studio?</h2>
-    <p class="sub">A simple but powerful editor for anything you post or print: promo posters, price lists, event flyers,
-      Facebook and Instagram posts, WhatsApp status, YouTube thumbnails and A4/A3 prints.</p>
-    <div class="grid">
-      <div class="card"><div class="ico">🎨</div><h3>Design by hand</h3><p>Text with any Google Font, gradients, shadows, shapes, photos, cropping, blend modes, layers and undo.</p></div>
-      <div class="card"><div class="ico">🤖</div><h3>Let Claude design</h3><p>Tell Claude what you need. It builds the poster live in front of you, and you finish it by hand.</p></div>
-      <div class="card"><div class="ico">✨</div><h3>AI images</h3><p>Make pictures with free AI providers, your OpenAI key, or your own ChatGPT. Background removal is built in.</p></div>
-      <div class="card"><div class="ico">⬇️</div><h3>Export sharp files</h3><p>Save full-resolution PNG or JPG at 1× or 2×, ready for WhatsApp, Facebook, Instagram or print.</p></div>
-    </div>
-  </section>
-
-  <section id="home-screen">
-    <h2>Opens fast, right where you left off</h2>
-    <p class="sub">A start screen appears the moment you open the app. Then the home screen shows your recent designs with previews,
-      and one-click sizes for posts, stories, covers, thumbnails and prints. The editor has a clean dark look with a tool strip,
-      Layers and Properties panels, smooth sliders, and a Select tool and a Brush that paints in a colour or a gradient.</p>
-    <div class="grid" style="grid-template-columns:1fr 1.6fr;align-items:center">
-      <div class="shot" style="margin:0"><img src="splash.jpg" alt="Design Studio start screen" width="780" height="440"></div>
-      <div class="shot" style="margin:0"><img src="home.jpg" alt="Design Studio home screen with recent designs and quick sizes" width="2160" height="1350"></div>
-    </div>
-  </section>
-
-  <section id="features">
-    <h2>Features</h2>
-    <p class="sub">Everything you need for social and print graphics, nothing you don't.</p>
-    <div class="grid">
-      <div class="card"><h3>Ready sizes</h3><p>1080×1350, 1080×1080, Story 1080×1920, 1920×1080, Facebook cover, YouTube thumbnail, A4, A3 or any custom size.</p></div>
-      <div class="card"><h3>Layers</h3><p>Drag to reorder, hide, lock, rename and multi-select. Snapping guides help you line things up.</p></div>
-      <div class="card"><h3>Text</h3><p>Any Google Font, weight, italic, colour or gradient fill, letter spacing, outline and drop shadow.</p></div>
-      <div class="card"><h3>Photos</h3><p>Drag in, paste or upload. Crop, rounded corners, circle mask, brightness, contrast, blur and one-click cut-out.</p></div>
-      <div class="card"><h3>Shapes</h3><p>Rounded boxes, circles, stars, polygons and lines, with solid or gradient fills and outlines.</p></div>
-      <div class="card"><h3>Undo anything</h3><p>Undo and redo cover your changes and Claude's. Keyboard shortcuts for nudging, duplicating and deleting.</p></div>
-      <div class="card"><h3>Gradients &amp; effects</h3><p>Linear and radial gradients for backgrounds, text and shapes, plus blend modes and soft shadows.</p></div>
-      <div class="card"><h3>Your files stay with you</h3><p>Designs, images and exports are saved in <code>Documents\Design Studio</code> on your PC.</p></div>
-    </div>
-  </section>
-
-  <section id="how">
-    <h2>How to use it</h2>
-    <p class="sub">From download to your first poster in about five minutes.</p>
-    <ol class="steps">
-      <li><b>Download and install</b>
-        <p>Click <b>Download for Windows</b> above and open <code>Design-Studio-Setup.exe</code>.
-        If Windows says <i>"Windows protected your PC"</i>, click <b>More info → Run anyway</b>. This shows for new apps
-        that aren't code-signed; the full source code is on GitHub.</p></li>
-      <li><b>Start a design</b>
-        <p>Open <b>Design Studio</b> from the desktop shortcut. Click <b>New</b> and pick a size, such as <i>Portrait post 4:5</i>.</p></li>
-      <li><b>Add your content</b>
-        <p>Use the top bar to add <b>Text</b>, shapes and <b>Image</b>, or drag photos and logos straight onto the canvas.
-        Click anything to change its font, colour, gradient or shadow in the panel on the right.</p></li>
-      <li><b>Add an AI picture (optional)</b>
-        <p>Click <b>✦ AI image</b>, describe what you want (for example <i>"a happy family on a sofa with a laptop"</i>) and pick a provider.
-        Tick <i>cut-out</i> to get the subject without a background.</p></li>
-      <li><b>Export</b>
-        <p>Click <b>Export</b> and choose PNG or JPG. Your file is saved in <code>Documents\Design Studio\exports</code>.</p></li>
-    </ol>
-  </section>
-
-  <section id="images">
-    <h2>Three ways to get AI images</h2>
-    <p class="sub">Pick the one that suits you in <b>⚙ Settings</b>. Keys are saved only on your PC.</p>
-    <table>
-      <tr><th>Option</th><th>Cost</th><th>How it works</th></tr>
-      <tr><td><b>Free AI providers</b><br>Pollinations, Hugging Face, your own Stable Diffusion or ComfyUI</td><td><span class="tag free">Free</span></td><td>Fully automatic. Pollinations needs no sign-up; Hugging Face needs a free token and gives better quality.</td></tr>
-      <tr><td><b>OpenAI API key</b><br>gpt-image-1</td><td><span class="tag paid">Paid per image</span></td><td>Fully automatic and best for clean cut-outs. Needs an API key with billing from platform.openai.com. A ChatGPT subscription does <b>not</b> include this.</td></tr>
-      <tr><td><b>ChatGPT Assist</b><br>your own ChatGPT account</td><td><span class="tag plan">Your ChatGPT plan</span></td><td>The prompt is written for you and typed into ChatGPT; <b>you press Send</b>. The finished picture drops straight into your design.</td></tr>
-    </table>
-    <p class="small" style="text-align:left">Why you press Send yourself: OpenAI doesn't allow other apps to run ChatGPT automatically, so Design Studio never sends anything for you or reuses your login.</p>
-  </section>
-
-  <section id="chatgpt">
-    <h2>Use ChatGPT in your own browser</h2>
-    <p class="sub">Signed in to ChatGPT with <b>Google</b>? Google blocks its sign-in inside apps, but it works in your normal browser
-      (Chrome, Edge, Brave, Opera or Vivaldi). Add the small Design Studio helper once and the pictures you make in ChatGPT
-      still drop straight into your design. The app guides you through it.</p>
-    <ol class="steps">
-      <li><b>Click "Open in my browser"</b><p>In Design Studio, click <b>💬 ChatGPT</b>, then <b>Open in my browser</b>. The app finds your
-        default browser and shows the steps below with buttons for each one.</p></li>
-      <li><b>Add the helper (one time, about 1 minute)</b><p>Open your browser's extensions page (for example <code>brave://extensions</code>,
-        <code>chrome://extensions</code> or <code>edge://extensions</code>), turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose
-        the folder the app shows you. A <b>✓ Helper connected</b> message appears in the app.</p></li>
-      <li><b>Sign in to ChatGPT and make pictures</b><p>Sign in at chatgpt.com as usual (Google works). When Claude asks for a picture, a small
-        <b>◆ Design Studio</b> box types the prompt in for you. <b>You press Send</b>, and the finished picture lands in your design.</p></li>
-    </ol>
-    <p class="small" style="text-align:left">Firefox can't run the helper yet. The helper only talks to Design Studio on your own PC and never sees your password.</p>
-  </section>
-
-  <section id="claude">
-    <h2>Design with Claude</h2>
-    <p class="sub">Design Studio is also a plugin for <b>Claude Code</b>. Claude gets 23 design tools (create canvas, add text, images and shapes,
-      generate AI images, look at the result, export) and designs live in the editor while you watch.</p>
-    <div class="grid">
-      <div class="card"><h3>1. Install Node.js</h3><p>Get the LTS version from <a href="https://nodejs.org">nodejs.org</a>. Claude Code needs it to run the design tools.</p></div>
-      <div class="card"><h3>2. Add the plugin</h3><p>In Claude Code, run:</p>
-        <pre>/plugin marketplace add Wickie09/design-studio
-/plugin install design-studio@claude-design-studio</pre></div>
-      <div class="card"><h3>3. Ask for a design</h3><p>For example:</p>
-        <pre>/design-studio:poster 1080x1350 grand opening
-for my café, Saturday 10 AM, free coffee</pre></div>
-    </div>
-  </section>
-
-  <section id="faq">
-    <h2>Questions</h2>
-    <details><summary>Is it really free?</summary><p>Yes. Design Studio is open source under the MIT licence. The only thing that can cost money is the optional OpenAI API, if you choose to use it.</p></details>
-    <details><summary>Why does Windows show a warning when I install it?</summary><p>The installer isn't signed with a paid code-signing certificate, so Windows SmartScreen doesn't recognise it yet. Click <b>More info → Run anyway</b>. You can read all the code on GitHub or build it yourself.</p></details>
-    <details><summary>Do I need Claude to use it?</summary><p>No. You can design everything by hand. Claude is optional: it adds an assistant that can build designs for you.</p></details>
-    <details><summary>Where are my designs saved?</summary><p>In <code>Documents\Design Studio</code>: <code>designs</code> for your projects, <code>assets</code> for images and <code>exports</code> for finished files. Nothing is uploaded anywhere.</p></details>
-    <details><summary>What does it need to run?</summary><p>Windows 10 or 11 (64-bit) with Microsoft Edge, which Windows already has. Edge is used in the background to draw previews. For the best offline cut-outs you can also install Python and <code>pip install "rembg[cpu,cli]"</code>.</p></details>
-    <details><summary>Mac or Linux?</summary><p>There's no installer yet, but it runs from source: install Node.js, download the code from GitHub, run <code>npm install</code> then <code>npm start</code>.</p></details>
-  </section>
-
-  <div class="cta">
-    <h2>Start designing today</h2>
-    <p class="sub" style="margin:0 auto 24px">Free, open source and made for small businesses and designers.</p>
-    <div class="btns">
-      <a class="btn primary" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">⬇ Download for Windows</a>
-      <a class="btn" href="https://github.com/Wickie09/design-studio/releases">All versions</a>
+    <div class="right">
+      <a class="navlink" href="app/">Open in browser</a>
+      <a class="btn solid sm" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">Download</a>
     </div>
   </div>
+</nav>
 
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow"><i></i>Free &amp; open source · Windows + Web</span>
+    <h1>Make posters in minutes,<br><span class="g">by hand or with AI.</span></h1>
+    <div class="hero-row">
+      <p class="lead">A free design app for posters, flyers and social media posts. It works like a small Photoshop, makes <b>AI images</b>, and <b>Claude</b> can design in it with you.</p>
+      <div class="btns">
+        <a class="btn solid" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">Download for Windows <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn" href="app/">Open web version</a>
+      </div>
+    </div>
+    <p class="meta">v0.3.0 · Windows 10/11 (64-bit) · ~120 MB · or any modern browser · MIT licence</p>
+    <div class="frame">
+      <div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="url">Design Studio · Demo – Cafe Grand Opening</span></div>
+      <img src="screenshot.jpg" alt="The Design Studio editor with a café poster open: tools on the left, the poster in the middle, layers and properties on the right" width="2160" height="1350">
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2 class="center">Design. Generate. <span class="g">Export.</span></h2>
+    <div class="tabs">
+      <div class="side">
+        <h3>Everything a flyer needs, <span>nothing it doesn't.</span></h3>
+        <div class="count"><span>Features</span><span><b id="tabN">01</b> / <span id="tabT">06</span></span></div>
+        <ul id="tabList"></ul>
+        <a class="more" href="#how">See how it works →</a>
+      </div>
+      <div class="pane">
+        <div class="bar"><span class="d"></span><span class="d"></span><span class="d"></span><em id="paneTitle"></em></div>
+        <div class="view" id="paneView"></div>
+        <div class="cap" id="paneCap"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="versions">
+  <div class="wrap">
+    <h2>Two ways to use it. <span class="g">Same editor.</span></h2>
+    <p class="sub">Install it on Windows, or open it straight in your browser. Both are free.</p>
+    <div class="two">
+      <div>
+        <span class="tag">01 · Desktop app</span>
+        <h3>Design Studio for Windows</h3>
+        <p>The full app. Works offline, saves to your Documents folder, and has a built-in ChatGPT panel.</p>
+        <ul>
+          <li>Designs saved in <span>Documents\Design Studio</span></li>
+          <li>Claude connects through <span>Claude Code plugin</span></li>
+          <li>ChatGPT panel &amp; Downloads watcher <span>Yes</span></li>
+          <li>Size <span>~120 MB</span></li>
+        </ul>
+        <div class="btns">
+          <a class="btn solid" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">Download for Windows <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn" href="https://github.com/Wickie09/design-studio/releases">All versions</a>
+        </div>
+      </div>
+      <div>
+        <span class="tag">02 · Web version</span>
+        <h3>Design Studio in your browser</h3>
+        <p>Nothing to install. Open the link on any computer and start designing. Great for a quick flyer.</p>
+        <ul>
+          <li>Designs saved in <span>your browser</span></li>
+          <li>Claude connects through <span>custom connector link</span></li>
+          <li>Get ChatGPT images in by <span>paste or drag</span></li>
+          <li>Size <span>opens in seconds</span></li>
+        </ul>
+        <div class="btns">
+          <a class="btn solid" href="app/">Open web version <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn" href="#claude">Connect Claude</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="claude">
+  <div class="wrap">
+    <h2>Let Claude design. <span class="g">You finish it.</span></h2>
+    <p class="sub">Claude gets 26 design tools: canvas, text, shapes, photos, AI images, groups, snapshots and export. It builds the poster live in front of you, and Claude sees everything you change by hand too.</p>
+    <div class="grid three">
+      <div class="cell"><span class="n">WEB · 01</span><h3>Turn on the link</h3><p>In the web version, click <b>Claude</b> in the top bar, then <b>Turn on</b> and <b>Copy</b> your connector link.</p></div>
+      <div class="cell"><span class="n">WEB · 02</span><h3>Add it to Claude</h3><p>In Claude open <b>Settings → Connectors → Add custom connector</b>, name it Design Studio and paste the link.</p></div>
+      <div class="cell"><span class="n">WEB · 03</span><h3>Ask for a design</h3><p>Keep the tab open and ask:</p><pre>Design a poster for my WiFi packages
+in Design Studio: 10 Mbps 2,000 KES…</pre></div>
+      <div class="cell"><span class="n">DESKTOP · 01</span><h3>Install Node.js</h3><p>Get the LTS version from <a href="https://nodejs.org">nodejs.org</a>. Claude Code needs it to run the design tools.</p></div>
+      <div class="cell"><span class="n">DESKTOP · 02</span><h3>Add the plugin</h3><p>In Claude Code, run:</p><pre>/plugin marketplace add Wickie09/design-studio
+/plugin install design-studio@claude-design-studio</pre></div>
+      <div class="cell"><span class="n">DESKTOP · 03</span><h3>Ask for a design</h3><p>For example:</p><pre>/design-studio:poster 1080x1350 grand opening
+for my café, Saturday 10 AM</pre></div>
+    </div>
+    <p class="note">Your connector link works like a password: keep it private. Claude only reaches the design open in your Design Studio tab, never your other tabs, files or passwords.</p>
+  </div>
+</section>
+
+<section id="images">
+  <div class="wrap">
+    <h2>Three ways to get <span class="g">AI images.</span></h2>
+    <p class="sub">Pick one in <b>Settings</b>. Keys are saved only on your computer.</p>
+    <table>
+      <tr><th>Option</th><th>Cost</th><th>How it works</th></tr>
+      <tr><td><b>Free AI providers</b><br>Pollinations, Hugging Face, your own Stable Diffusion</td><td><span class="pill free">Free</span></td><td>Fully automatic. Pollinations needs no sign-up; Hugging Face needs a free token and gives better quality.</td></tr>
+      <tr><td><b>OpenAI API key</b><br>gpt-image-1</td><td><span class="pill paid">Paid per image</span></td><td>Fully automatic and best for clean cut-outs. Needs an API key from platform.openai.com; a ChatGPT subscription does <b>not</b> include it.</td></tr>
+      <tr><td><b>ChatGPT Assist</b><br>your own ChatGPT account</td><td><span class="pill plan">Your ChatGPT plan</span></td><td>The prompt is written and typed in for you; <b>you press Send</b>. The finished picture drops straight into your design.</td></tr>
+    </table>
+    <p class="note">Why you press Send yourself: OpenAI doesn't allow other apps to run ChatGPT automatically, so Design Studio never sends anything for you or reuses your login. Signed in with Google? Use the small helper extension in Chrome, Edge, Brave, Opera or Vivaldi; the app shows you how.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>From download to poster <span class="g">in five minutes.</span></h2>
+    <div class="shots">
+      <img src="splash.jpg" alt="Design Studio start screen" width="780" height="440" loading="lazy">
+      <img src="home.jpg" alt="Design Studio home screen with recent designs and quick sizes" width="2160" height="1350" loading="lazy">
+    </div>
+    <div class="grid">
+      <div class="cell"><span class="n">01</span><h3>Install or open</h3><p>Run <code>Design-Studio-Setup.exe</code>, or open the web version. If Windows warns you, click <b>More info → Run anyway</b>.</p></div>
+      <div class="cell"><span class="n">02</span><h3>Pick a size</h3><p>The home screen shows your recent designs and one-click sizes: posts, stories, covers, thumbnails, A4 and A3.</p></div>
+      <div class="cell"><span class="n">03</span><h3>Add your content</h3><p>Text, shapes, photos and logos (drag them in), AI images and the brush. Change anything in the Properties panel.</p></div>
+      <div class="cell"><span class="n">04</span><h3>Export</h3><p>Click <b>Export</b> and choose PNG or JPG at 1× or 2×, ready for WhatsApp, Facebook, Instagram or print.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is it really free?</summary><p>Yes. Design Studio is open source under the MIT licence. The only thing that can cost money is the optional OpenAI API, if you choose to use it.</p></details>
+    <details><summary>What's the difference between the app and the web version?</summary><p>They're the same editor. The app saves to your Documents folder, works offline and has the ChatGPT panel. The web version needs nothing installed and saves designs in your browser on that computer, so clearing your browser data deletes them. Always export your finished posters.</p></details>
+    <details><summary>Why does Windows show a warning when I install it?</summary><p>The installer isn't signed with a paid code-signing certificate, so Windows SmartScreen doesn't recognise it yet. Click <b>More info → Run anyway</b>. You can read all the code on GitHub or build it yourself.</p></details>
+    <details><summary>Do I need Claude to use it?</summary><p>No. You can design everything by hand. Claude is optional: it adds an assistant that can build designs for you.</p></details>
+    <details><summary>Is my connector link safe?</summary><p>The link has a long random code that only your browser knows. The relay server only passes messages between Claude and your open Design Studio tab and stores nothing. If you share the link by mistake, click <b>Make a new link</b> in the Claude window and the old one stops working.</p></details>
+    <details><summary>Where are my designs saved?</summary><p>App: in <code>Documents\Design Studio</code>. Web version: in your browser's storage on that computer. Nothing is uploaded anywhere.</p></details>
+    <details><summary>Mac or Linux?</summary><p>Use the web version in any modern browser. The desktop version also runs from source: install Node.js, download the code from GitHub, run <code>npm install</code> then <code>npm start</code>.</p></details>
+  </div>
+</section>
+
+<div class="cta">
+  <h2>Start designing <span class="g">today.</span></h2>
+  <p class="sub" style="margin:16px auto 0">Free, open source, and made for small businesses and designers.</p>
+  <div class="btns">
+    <a class="btn solid" href="https://github.com/Wickie09/design-studio/releases/latest/download/Design-Studio-Setup.exe">Download for Windows <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a class="btn" href="app/">Open web version</a>
+  </div>
+</div>
+
+<div class="wrap">
   <footer>
-    <p>Design Studio is open-source software under the MIT licence · <a href="https://github.com/Wickie09/design-studio">GitHub</a> · <a href="https://github.com/Wickie09/design-studio/issues">Report a problem</a></p>
-    <p>An independent community project. Not made by or affiliated with Anthropic or OpenAI. Claude is a trademark of Anthropic; ChatGPT is a trademark of OpenAI.</p>
+    <span>Design Studio · MIT licence · <a href="https://github.com/Wickie09/design-studio">GitHub</a> · <a href="https://github.com/Wickie09/design-studio/issues">Report a problem</a></span>
+    <span>An independent community project, not made by or affiliated with Anthropic or OpenAI. Claude is a trademark of Anthropic; ChatGPT is a trademark of OpenAI.</span>
   </footer>
 </div>
+
+<script>
+  const nav = document.querySelector('nav.top');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 10), { passive: true });
+
+  const FEATURES = [
+    { name: 'Layers & text', title: 'Layers', img: 'screenshot.jpg', zoom: 1.7, pos: '78% 12%', cap: '<b>Layers like Photoshop.</b> Groups, drag to reorder, hide, lock, and Shift+click to select many. Text in any Google Font with gradients, outlines and shadows.' },
+    { name: 'Brush & gradients', title: 'Brush', img: 'screenshot.jpg', zoom: 1.6, pos: '0% 45%', cap: '<b>Paint in colour or gradient.</b> Hard, soft and airbrush tips with a hardness slider. Linear and radial gradients for backgrounds, text and shapes.' },
+    { name: 'AI images', title: 'AI image', code: '<span class="c">// Claude, or you in the ✦ AI image box</span>\n<span class="k">generate_image</span>({\n  prompt: <span class="s">"happy family on a sofa with a laptop"</span>,\n  removeBackground: <span class="n">true</span>,\n  provider: <span class="s">"pollinations"</span>  <span class="c">// free, no key</span>\n})\n\n<span class="c">→ Added as a layer, background removed</span>', cap: '<b>Make pictures in the app.</b> Free providers, your OpenAI key, or your own ChatGPT. One-click cut-outs remove the background.' },
+    { name: 'Guides & shortcuts', title: 'Guides', img: 'screenshot.jpg', zoom: 1.6, pos: '100% 70%', cap: '<b>Rulers, guides and snapping.</b> Drag guides from the rulers and clear them in one click. Photoshop shortcuts: Ctrl +/− zoom, Ctrl G group, Ctrl Z undo.' },
+    { name: 'Home & tabs', title: 'Home', img: 'home.jpg', pos: '0% 0%', cap: '<b>Opens fast, right where you left off.</b> Recent designs with previews, one-click sizes, and tabs to switch between open projects.' },
+    { name: 'Claude', title: 'Claude', code: '<span class="c">// You: "Make a WiFi packages poster"</span>\n<span class="k">create_canvas</span>        1080×1350\n<span class="k">set_background</span>       navy → blue gradient\n<span class="k">add_text</span>             "HOME WIFI"\n<span class="k">generate_image</span>       family photo\n<span class="k">get_canvas_snapshot</span>  checks its work\n\n<span class="c">→ You watch it happen live, then tweak by hand.</span>', cap: '<b>Claude designs with you.</b> 26 tools, through the Claude Code plugin or a connector link in the web version.' },
+  ];
+  const list = document.getElementById('tabList');
+  let cur = 0, timer;
+  function show(i, user) {
+    cur = i;
+    const f = FEATURES[i];
+    [...list.children].forEach((li, k) => li.firstChild.classList.toggle('on', k === i));
+    document.getElementById('tabN').textContent = String(i + 1).padStart(2, '0');
+    document.getElementById('paneTitle').textContent = f.title;
+    document.getElementById('paneView').innerHTML = f.img ? `<img src="${f.img}" alt="" style="transform:scale(${f.zoom || 1});transform-origin:${f.pos}">` : `<pre>${f.code}</pre>`;
+    document.getElementById('paneCap').innerHTML = f.cap;
+    clearInterval(timer);
+    if (!user) timer = setInterval(() => show((cur + 1) % FEATURES.length), 6000);
+  }
+  FEATURES.forEach((f, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.textContent = f.name;
+    b.onclick = () => show(i, true);
+    li.append(b);
+    list.append(li);
+  });
+  document.getElementById('tabT').textContent = String(FEATURES.length).padStart(2, '0');
+  show(0);
+</script>
 </body>
 </html>

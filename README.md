@@ -12,6 +12,32 @@ finish by hand**, like a small Photoshop/Canva in your browser, with AI image ge
 - Export full-resolution PNG or JPG.
 
 
+## Web version (no install) + Claude connector
+
+The same editor also runs **in the browser**, at `https://Wickie09.github.io/design-studio/app/`
+(the `docs/app/` folder, made by `npm run build`).
+
+- Nothing to install. Designs and images are saved **in your browser** on that computer, and
+  Export downloads the PNG or JPG.
+- AI images work too: Pollinations needs no key, and Hugging Face or OpenAI work with your own
+  key, which stays in your browser.
+- **Claude can design in it.** Click **Claude** in the top bar and turn it on. Copy the link and
+  add it in Claude under **Settings → Connectors → Add custom connector**. Claude then has the
+  same tools as in the desktop app and works on the design open in your tab while you watch.
+- The link goes through a tiny free relay server (`relay/`, runs on Cloudflare Workers). It
+  passes messages along and stores nothing; see [relay/README.md](relay/README.md) to run your
+  own.
+- Keep the tab open while Claude works. Only one Design Studio tab can be open at a time, so
+  two tabs never overwrite each other.
+
+| | Desktop app | Web version |
+|---|---|---|
+| Install | Windows installer | none, open the link |
+| Designs saved in | `Documents\Design Studio` | your browser |
+| Claude connects through | Claude Code (local MCP) | custom connector link (relay) |
+| ChatGPT panel / Downloads watcher | yes | paste or drag images in |
+| rembg cut-outs | yes (with Python) | simple + remove.bg |
+
 ## Three ways to get images
 
 | Option | Cost | How it works |

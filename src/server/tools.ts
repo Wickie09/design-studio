@@ -14,7 +14,7 @@ type Content = { type: 'text'; text: string } | { type: 'image'; data: string; m
 export interface ToolResult { content: Content[]; isError?: boolean; }
 
 const text = (t: string, extra: Content[] = []): ToolResult => ({ content: [{ type: 'text', text: t }, ...extra] });
-export const EDITOR_URL = `http://localhost:${PORT}/`;
+export const EDITOR_URL: string = (globalThis as any).DS_EDITOR_URL || `http://localhost:${PORT}/`;
 
 export function openInBrowser(url: string) {
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]

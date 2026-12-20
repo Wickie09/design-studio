@@ -1,0 +1,1484 @@
+{
+ "instructions": "Design Studio: a live poster/graphic editor. For images the user wants from their own ChatGPT account use request_chatgpt_asset (the user presses Send themselves). Start with create_canvas, add layers, look at your work with get_canvas_snapshot, then export. The user sees every change live in the editor (open_editor) and can edit by hand; always call list_layers before editing a design you did not just make, because the user may have changed it.",
+ "tools": [
+  {
+   "name": "create_canvas",
+   "description": "Start a new design (it becomes the open document in the editor). Presets: portrait-4x5 (1080×1350, default), square (1080×1080), story (1080×1920), landscape (1920×1080), facebook-cover, youtube-thumb, a4-portrait, a3-portrait. Or give width/height.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "preset": {
+      "type": "string"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "background": {
+      "anyOf": [
+       {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "enum": [
+           "linear",
+           "radial"
+          ],
+          "default": "linear"
+         },
+         "angle": {
+          "type": "number",
+          "description": "Linear gradient direction in degrees like CSS: 180 = top→bottom, 90 = left→right, 135 = top-left→bottom-right"
+         },
+         "stops": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offset": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "color": {
+             "type": "string",
+             "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+            }
+           },
+           "required": [
+            "offset",
+            "color"
+           ],
+           "additionalProperties": false
+          },
+          "minItems": 2
+         }
+        },
+        "required": [
+         "stops"
+        ],
+        "additionalProperties": false
+       }
+      ],
+      "description": "Solid colour string or a gradient object"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "set_background",
+   "description": "Set the canvas background to a solid colour or a linear/radial gradient. Can also resize or rename the canvas.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "color": {
+      "type": "string",
+      "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+     },
+     "gradient": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "linear",
+         "radial"
+        ],
+        "default": "linear"
+       },
+       "angle": {
+        "type": "number",
+        "description": "Linear gradient direction in degrees like CSS: 180 = top→bottom, 90 = left→right, 135 = top-left→bottom-right"
+       },
+       "stops": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "offset": {
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1
+          },
+          "color": {
+           "type": "string",
+           "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+          }
+         },
+         "required": [
+          "offset",
+          "color"
+         ],
+         "additionalProperties": false
+        },
+        "minItems": 2
+       }
+      },
+      "required": [
+       "stops"
+      ],
+      "additionalProperties": false
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "add_text",
+   "description": "Add a text layer. Text wraps inside `width`; height grows with the text. Any Google Font works by name (e.g. \"Anton\", \"Bebas Neue\", \"Montserrat\", \"Poppins\", \"Playfair Display\", \"Great Vibes\", \"Oswald\", \"Archivo Black\", \"Mountains of Christmas\"). If x is omitted the box is centred.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number",
+      "description": "Text box width (wrap width). Default: canvas width minus 160px margins"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "fontFamily": {
+      "type": "string"
+     },
+     "fontSize": {
+      "type": "number"
+     },
+     "fontWeight": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "description": "100–900 or \"bold\""
+     },
+     "fontStyle": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "italic"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "description": "Text colour (alias of fill)"
+     },
+     "fill": {
+      "type": "string",
+      "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+     },
+     "gradient": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "linear",
+         "radial"
+        ],
+        "default": "linear"
+       },
+       "angle": {
+        "type": "number",
+        "description": "Linear gradient direction in degrees like CSS: 180 = top→bottom, 90 = left→right, 135 = top-left→bottom-right"
+       },
+       "stops": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "offset": {
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1
+          },
+          "color": {
+           "type": "string",
+           "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+          }
+         },
+         "required": [
+          "offset",
+          "color"
+         ],
+         "additionalProperties": false
+        },
+        "minItems": 2
+       }
+      },
+      "required": [
+       "stops"
+      ],
+      "additionalProperties": false,
+      "description": "Gradient text fill (overrides colour)"
+     },
+     "letterSpacing": {
+      "type": "number",
+      "description": "Extra space between letters in px"
+     },
+     "lineHeight": {
+      "type": "number",
+      "description": "Line height multiplier, e.g. 1.0 for tight headlines"
+     },
+     "align": {
+      "type": "string",
+      "enum": [
+       "left",
+       "center",
+       "right",
+       "justify"
+      ]
+     },
+     "stroke": {
+      "type": "string",
+      "description": "Outline colour"
+     },
+     "strokeWidth": {
+      "type": "number"
+     },
+     "underline": {
+      "type": "boolean"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "add_shape",
+   "description": "Add a shape: rect (cornerRadius for rounded/pill buttons), ellipse/circle, triangle, star (points, innerRadius), polygon (sides), line (width = length, strokeWidth = thickness, rotate for angle).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "shape": {
+      "type": "string",
+      "enum": [
+       "rect",
+       "ellipse",
+       "circle",
+       "triangle",
+       "star",
+       "polygon",
+       "line",
+       "path"
+      ]
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "color": {
+      "type": "string",
+      "description": "Fill colour (for line: line colour)"
+     },
+     "fill": {
+      "type": "string",
+      "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+     },
+     "gradient": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "linear",
+         "radial"
+        ],
+        "default": "linear"
+       },
+       "angle": {
+        "type": "number",
+        "description": "Linear gradient direction in degrees like CSS: 180 = top→bottom, 90 = left→right, 135 = top-left→bottom-right"
+       },
+       "stops": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "offset": {
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1
+          },
+          "color": {
+           "type": "string",
+           "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+          }
+         },
+         "required": [
+          "offset",
+          "color"
+         ],
+         "additionalProperties": false
+        },
+        "minItems": 2
+       }
+      },
+      "required": [
+       "stops"
+      ],
+      "additionalProperties": false
+     },
+     "stroke": {
+      "type": "string",
+      "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+     },
+     "strokeWidth": {
+      "type": "number"
+     },
+     "cornerRadius": {
+      "type": "number"
+     },
+     "points": {
+      "type": "number",
+      "description": "Star points"
+     },
+     "innerRadius": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 0.95,
+      "description": "Star inner radius ratio"
+     },
+     "sides": {
+      "type": "number",
+      "description": "Polygon sides"
+     },
+     "dash": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "Dashed outline, e.g. [12, 8]"
+     },
+     "path": {
+      "type": "string",
+      "description": "For shape \"path\" (a brush stroke): SVG path data in design pixels, e.g. \"M 100 400 Q 500 100 900 400\". Give x, y, width, height of its bounding box; colour = fill/gradient, thickness = strokeWidth"
+     },
+     "softness": {
+      "type": "number",
+      "description": "For shape \"path\": soft edge blur in px (0 = hard)"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "required": [
+     "shape"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "add_image",
+   "description": "Place an image from a local file path (e.g. C:\\Users\\me\\Pictures\\logo.png), an http(s) URL, a data URL or an /assets/ URL. fit \"cover\" fills the width×height box and crops (default), \"contain\" fits inside it, \"stretch\" distorts. Give only width to keep the aspect ratio. With no size, cover fills the whole canvas (good for background photos). removeBackground makes a cut-out.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string"
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "fit": {
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain",
+       "stretch"
+      ]
+     },
+     "removeBackground": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "auto",
+         "removebg",
+         "rembg",
+         "simple"
+        ]
+       }
+      ]
+     },
+     "filters": {
+      "type": "object",
+      "properties": {
+       "blur": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "0–1 (0.05 soft, 0.3 very blurry)"
+       },
+       "brightness": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "contrast": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "saturation": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "grayscale": {
+        "type": "boolean"
+       }
+      },
+      "additionalProperties": false
+     },
+     "cornerRadius": {
+      "type": "number"
+     },
+     "mask": {
+      "type": "string",
+      "enum": [
+       "none",
+       "ellipse"
+      ],
+      "description": "ellipse = round photo"
+     },
+     "flipX": {
+      "type": "boolean"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "required": [
+     "source"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "generate_image",
+   "description": "Generate an image with AI and (by default) place it on the canvas. Providers: \"pollinations\" (free, no key, can be slow or busy), \"huggingface\" (free token), \"openai\" (gpt-image-1, user's paid key), \"sdwebui\"/\"comfyui\" (local). Omit provider to use the user's default from Settings. For cut-outs, prompt for \"isolated on a plain white background\" and set removeBackground. Describe photos concretely (subject, setting, lighting, lens, mood) and do NOT ask the model to render words; add text as text layers instead.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "prompt": {
+      "type": "string"
+     },
+     "negativePrompt": {
+      "type": "string"
+     },
+     "provider": {
+      "type": "string",
+      "enum": [
+       "pollinations",
+       "huggingface",
+       "openai",
+       "sdwebui",
+       "comfyui",
+       "chatgpt"
+      ],
+      "description": "\"chatgpt\" = ChatGPT Assist: same as request_chatgpt_asset (the user makes the image in their own ChatGPT)"
+     },
+     "model": {
+      "type": "string"
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "imageWidth": {
+      "type": "number",
+      "description": "Pixel size to generate (default: the placement box or canvas size; providers may round it)"
+     },
+     "imageHeight": {
+      "type": "number"
+     },
+     "fit": {
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain",
+       "stretch"
+      ]
+     },
+     "removeBackground": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "auto",
+         "removebg",
+         "rembg",
+         "simple"
+        ]
+       }
+      ]
+     },
+     "addToCanvas": {
+      "type": "boolean",
+      "description": "Default true"
+     },
+     "seed": {
+      "type": "number"
+     },
+     "quality": {
+      "type": "string",
+      "enum": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "description": "OpenAI only; affects price"
+     },
+     "filters": {
+      "type": "object",
+      "properties": {
+       "blur": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "0–1 (0.05 soft, 0.3 very blurry)"
+       },
+       "brightness": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "contrast": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "saturation": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+       },
+       "grayscale": {
+        "type": "boolean"
+       }
+      },
+      "additionalProperties": false
+     },
+     "cornerRadius": {
+      "type": "number"
+     },
+     "mask": {
+      "type": "string",
+      "enum": [
+       "none",
+       "ellipse"
+      ]
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "request_chatgpt_asset",
+   "description": "ChatGPT Assist: ask the USER to make an image in their own ChatGPT account (free or Plus). Adds a dashed placeholder box on the canvas and writes a ready-to-send ChatGPT prompt. In the Design Studio desktop app the prompt is typed into the built-in ChatGPT panel and the user presses Send; in the browser editor they copy it to chatgpt.com. When the image arrives (auto-capture, saved to Downloads, or pasted) it is cleaned up (background removal for cut-outs, trim) and fitted into the placeholder automatically. Use when the user prefers ChatGPT images or their default provider is \"chatgpt\". Never claim the image is done until list_incoming_assets / get_canvas_snapshot shows it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "description": {
+      "type": "string",
+      "description": "What the image should show, written like a photographer's brief (subject, setting, light, style). No text in the image."
+     },
+     "cutout": {
+      "type": "boolean",
+      "description": "Subject on a transparent background (for placing over the design)"
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "fit": {
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain",
+       "stretch"
+      ]
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "required": [
+     "description"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_incoming_assets",
+   "description": "Show waiting ChatGPT placeholders and the Incoming assets tray (images saved to the watched Downloads folder, captured from the ChatGPT panel, or pasted).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "place_incoming_asset",
+   "description": "Place an image from the Incoming tray (or any file/URL) onto the canvas, or into a waiting placeholder (layerId). Without source, takes the newest unplaced incoming image.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string"
+     },
+     "layerId": {
+      "type": "string",
+      "description": "Placeholder layer to fill"
+     },
+     "cutout": {
+      "type": "boolean"
+     },
+     "trim": {
+      "type": "boolean"
+     },
+     "x": {
+      "type": "number",
+      "description": "Left edge in px (canvas coordinates, 0 = left)"
+     },
+     "y": {
+      "type": "number",
+      "description": "Top edge in px (0 = top)"
+     },
+     "width": {
+      "type": "number"
+     },
+     "height": {
+      "type": "number"
+     },
+     "rotation": {
+      "type": "number",
+      "description": "Degrees clockwise around the centre"
+     },
+     "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "blendMode": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "multiply",
+       "screen",
+       "overlay",
+       "darken",
+       "lighten",
+       "color-dodge",
+       "color-burn",
+       "hard-light",
+       "soft-light",
+       "difference",
+       "exclusion",
+       "hue",
+       "saturation",
+       "color",
+       "luminosity"
+      ]
+     },
+     "shadow": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "description": "CSS colour, e.g. \"#ffcc00\", \"rgba(0,0,0,0.5)\", \"white\""
+       },
+       "blur": {
+        "type": "number"
+       },
+       "offsetX": {
+        "type": "number"
+       },
+       "offsetY": {
+        "type": "number"
+       }
+      },
+      "additionalProperties": false,
+      "description": "Drop shadow, e.g. {\"color\":\"rgba(0,0,0,0.45)\",\"blur\":24,\"offsetX\":0,\"offsetY\":10}"
+     },
+     "name": {
+      "type": "string",
+      "description": "Layer name shown in the layers panel"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "fit": {
+      "type": "string",
+      "enum": [
+       "cover",
+       "contain",
+       "stretch"
+      ]
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "top",
+         "bottom"
+        ]
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "Where to insert in the layer stack: \"top\" (default), \"bottom\", an index (0 = bottom), or \"above:<layerId>\" / \"below:<layerId>\""
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "remove_background",
+   "description": "Cut out the subject of an image layer (replaces its picture) or of an image file. method: auto (default), removebg (API key), rembg (local Python), simple (removes plain/solid backgrounds, free).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "layerId": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "removebg",
+       "rembg",
+       "simple"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "update_layer",
+   "description": "Change any properties of a layer, e.g. {\"id\":\"t_x1\",\"props\":{\"text\":\"NEW\",\"fontSize\":120,\"y\":200}}. Works for all layer properties (position, size, rotation, opacity, blendMode, shadow, visible, locked, text props, fill/gradient, stroke, image crop {x,y,width,height} in source pixels, filters, cornerRadius, mask). Set props.source to swap an image. Set a property to null to clear it (e.g. gradient, shadow).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "props": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "id",
+     "props"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "delete_layer",
+   "description": "Delete one layer (id) or several (ids).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "reorder_layer",
+   "description": "Move a layer in the stack: to = \"top\" | \"bottom\" | \"up\" | \"down\" | an index (0 = bottom) | \"above:<id>\" | \"below:<id>\".",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "to": {
+      "type": [
+       "string",
+       "number"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "to"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "group_layers",
+   "description": "Put layers into a group (a folder in the Layers panel). The layers are gathered together in the stack where the top-most one was. Returns the group id.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "ungroup_layers",
+   "description": "Remove a group (id from list_layers); its layers stay.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "update_group",
+   "description": "Rename, hide/show, lock/unlock or collapse a group: {\"id\":\"g_x\",\"name\":\"Prices\",\"visible\":false}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "visible": {
+      "type": "boolean"
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "collapsed": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "duplicate_layer",
+   "description": "Copy a layer (offset by dx, dy; default 20px).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "dx": {
+      "type": "number"
+     },
+     "dy": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_layers",
+   "description": "List the open design and all its layers (bottom to top) with ids and properties. Call this before editing, since the user may have changed things by hand.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_canvas_snapshot",
+   "description": "Render the design to a PNG so you can see it, plus the drawn bounds of each layer and layout warnings. Default scale 0.5. Check your work with this after each round of changes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "scale": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 1
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "export",
+   "description": "Export the design at full resolution to PNG or JPG. Saved in the Design Studio exports folder unless path (a folder or full file path) is given.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "type": "string",
+      "enum": [
+       "png",
+       "jpg"
+      ]
+     },
+     "scale": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 4,
+      "description": "1 = actual size, 2 = double"
+     },
+     "quality": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1
+     },
+     "filename": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "undo",
+   "description": "Undo the last change (the user's or yours).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "redo",
+   "description": "Redo the last undone change.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "list_designs",
+   "description": "List saved designs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "open_design",
+   "description": "Open a saved design by id (it becomes the open document).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "open_editor",
+   "description": "Open the editor in the user's browser so they can watch and edit by hand.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_editor_info",
+   "description": "Editor URL, the design file path, and the exports/assets folders.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  }
+ ]
+}

@@ -21611,48 +21611,7 @@ var StdioServerTransport = class {
   }
 };
 
-// src/mcp/index.ts
-var PORT = Number(process.env.CDS_PORT || 5178);
-var BASE = `http://127.0.0.1:${PORT}`;
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function ping() {
-  try {
-    const r = await fetch(`${BASE}/api/ping`);
-    return (await r.json()).app === "claude-design-studio";
-  } catch {
-    return false;
-  }
-}
-var starting = null;
-async function ensureServer() {
-  if (await ping()) return;
-  if (!starting) {
-    starting = (async () => {
-      const script = import_node_path.default.join(__dirname, "server.cjs");
-      if (!import_node_fs.default.existsSync(script)) throw new Error(`Studio server not found at ${script}`);
-      const child = (0, import_node_child_process.spawn)(process.execPath, [script], { detached: true, stdio: "ignore", windowsHide: true, env: process.env });
-      child.unref();
-      for (let i = 0; i < 60; i++) {
-        await sleep(250);
-        if (await ping()) return;
-      }
-      throw new Error('Design Studio server did not start. Run "npm start" in the claude-design-studio folder to see the error.');
-    })().finally(() => {
-      starting = null;
-    });
-  }
-  await starting;
-}
-async function callStudio(name, args) {
-  await ensureServer();
-  const res = await fetch(`${BASE}/api/tools/${name}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(args ?? {})
-  });
-  if (!res.ok) return { content: [{ type: "text", text: `Studio error ${res.status}: ${await res.text()}` }], isError: true };
-  return await res.json();
-}
+// src/mcp/tools.ts
 var num = external_exports.number();
 var color = external_exports.string().describe('CSS colour, e.g. "#ffcc00", "rgba(0,0,0,0.5)", "white"');
 var gradient = external_exports.object({
@@ -21687,9 +21646,7 @@ var box = {
   name: external_exports.string().optional().describe("Layer name shown in the layers panel"),
   locked: external_exports.boolean().optional()
 };
-var server = new McpServer({ name: "design-studio", version: "0.1.0" }, {
-  instructions: "Design Studio: a live poster/graphic editor. For images the user wants from their own ChatGPT account use request_chatgpt_asset (the user presses Send themselves). Start with create_canvas, add layers, look at your work with get_canvas_snapshot, then export. The user sees every change live in the editor (open_editor) and can edit by hand; always call list_layers before editing a design you did not just make, because the user may have changed it."
-});
+var INSTRUCTIONS = "Design Studio: a live poster/graphic editor. For images the user wants from their own ChatGPT account use request_chatgpt_asset (the user presses Send themselves). Start with create_canvas, add layers, look at your work with get_canvas_snapshot, then export. The user sees every change live in the editor (open_editor) and can edit by hand; always call list_layers before editing a design you did not just make, because the user may have changed it.";
 var TOOLS = [
   {
     name: "create_canvas",
@@ -21851,6 +21808,50 @@ var TOOLS = [
   { name: "open_editor", description: "Open the editor in the user's browser so they can watch and edit by hand.", schema: {} },
   { name: "get_editor_info", description: "Editor URL, the design file path, and the exports/assets folders.", schema: {} }
 ];
+
+// src/mcp/index.ts
+var PORT = Number(process.env.CDS_PORT || 5178);
+var BASE = `http://127.0.0.1:${PORT}`;
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function ping() {
+  try {
+    const r = await fetch(`${BASE}/api/ping`);
+    return (await r.json()).app === "claude-design-studio";
+  } catch {
+    return false;
+  }
+}
+var starting = null;
+async function ensureServer() {
+  if (await ping()) return;
+  if (!starting) {
+    starting = (async () => {
+      const script = import_node_path.default.join(__dirname, "server.cjs");
+      if (!import_node_fs.default.existsSync(script)) throw new Error(`Studio server not found at ${script}`);
+      const child = (0, import_node_child_process.spawn)(process.execPath, [script], { detached: true, stdio: "ignore", windowsHide: true, env: process.env });
+      child.unref();
+      for (let i = 0; i < 60; i++) {
+        await sleep(250);
+        if (await ping()) return;
+      }
+      throw new Error('Design Studio server did not start. Run "npm start" in the claude-design-studio folder to see the error.');
+    })().finally(() => {
+      starting = null;
+    });
+  }
+  await starting;
+}
+async function callStudio(name, args) {
+  await ensureServer();
+  const res = await fetch(`${BASE}/api/tools/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args ?? {})
+  });
+  if (!res.ok) return { content: [{ type: "text", text: `Studio error ${res.status}: ${await res.text()}` }], isError: true };
+  return await res.json();
+}
+var server = new McpServer({ name: "design-studio", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 for (const t of TOOLS) {
   server.registerTool(t.name, { description: t.description, inputSchema: t.schema }, async (args) => callStudio(t.name, args));
 }

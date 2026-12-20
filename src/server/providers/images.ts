@@ -63,7 +63,7 @@ async function pollinations(o: GenerateOptions, s: Settings): Promise<GenerateRe
     seed: String(o.seed ?? Math.floor(Math.random() * 1e9)),
   });
   if (o.negativePrompt) params.set('negative_prompt', o.negativePrompt);
-  const headers: Record<string, string> = { 'User-Agent': 'claude-design-studio' };
+  const headers: Record<string, string> = typeof (globalThis as any).window === 'undefined' ? { 'User-Agent': 'claude-design-studio' } : {};
   if (s.pollinationsToken) headers.Authorization = `Bearer ${s.pollinationsToken}`;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(o.prompt)}?${params}`;
   for (let attempt = 0; attempt < 3; attempt++) {

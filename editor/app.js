@@ -5,6 +5,9 @@ import { applyOps, BLEND_MODES, PRESETS, fitImage } from '/shared/ops.js';
 import { syncCanvas, readGeometry, cssGradient } from '/shared/docrender.js';
 
 const F = window.fabric;
+// Web version (runs in the browser, no desktop server): see src/web/backend.ts
+const WEB = window.DS_BACKEND || null;
+const assetSrc = (u) => (WEB ? WEB.src(u) : u);
 const $ = (s, el = document) => el.querySelector(s);
 const FONTS = ['Montserrat', 'Poppins', 'Anton', 'Bebas Neue', 'Oswald', 'Archivo Black', 'Inter', 'Roboto', 'Open Sans', 'Lato',
   'Raleway', 'Playfair Display', 'Lobster', 'Pacifico', 'Great Vibes', 'Dancing Script', 'Mountains of Christmas', 'Berkshire Swash',
@@ -48,7 +51,7 @@ function toast(msg, err = false, ms = 3500) {
 
 // ---------------- connection ----------------
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws = WEB ? WEB.socket() : new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => setStatus('live', true);
   ws.onclose = () => { setStatus('disconnected – retrying', false); setTimeout(connect, 1500); };
   ws.onmessage = (ev) => {
@@ -898,6 +901,56 @@ async function aiDialog() {
   });
 }
 
+// ---------------- Claude link (web version) ----------------
+// Claude connects to a small relay server as a "custom connector" (remote MCP). The relay passes
+// each tool call to this page, which runs it on the open design. The link contains a long random
+// code: anyone who has it can edit designs in this browser while the page is open and connected.
+function claudeDialog() {
+  if (!WEB) return;
+  const R = WEB.relay;
+  dialog((b, close) => {
+    const box = h('div');
+    const copy = (txt, what) => { navigator.clipboard.writeText(txt).then(() => toast(what + ' copied'), () => toast('Copy failed: select the text and press Ctrl+C', true)); };
+    const draw = () => {
+      const s = R.info();
+      const label = { off: 'Off', connecting: 'Connecting…', connected: 'Connected: Claude can edit your designs', error: 'Not connected' }[s.state];
+      const url = s.mcpUrl;
+      box.replaceChildren(...[
+        h('h2', {}, 'Connect Claude'),
+        h('p', { class: 'msg' }, 'Let Claude design with you: it can add text, shapes and images, look at the poster and change it while you watch. Designs stay in this browser.'),
+        row('Status', h('span', { class: 'claude-state ' + s.state }, label), btn(s.on ? 'Turn off' : 'Turn on', () => { R.enable(!s.on); draw(); }, s.on ? '' : 'primary')),
+        s.error ? h('p', { class: 'note err' }, s.error) : null,
+        s.lastCall ? h('p', { class: 'note' }, 'Last action from Claude: ' + s.lastCall) : null,
+        h('h3', {}, '1. Your connector link'),
+        url ? h('div', { class: 'linkrow' }, (() => { const i = h('input', { type: 'text', readonly: 'readonly', value: url }); i.onclick = () => i.select(); return i; })(), btn('Copy', () => copy(url, 'Link'), 'primary'))
+          : h('p', { class: 'note err' }, 'No relay server is set yet (see "Relay server" below).'),
+        h('p', { class: 'note' }, 'Keep this link private, like a password. ', h('a', { href: '#', onclick: async (e) => { e.preventDefault(); if (await confirmBox('Make a new link', 'The old link will stop working. You will need to add the new one in Claude again.', 'Make new link')) { R.newLink(); } claudeDialog(); } }, 'Make a new link'), ' if you shared it by mistake.'),
+        h('h3', {}, '2. Add it to Claude'),
+        h('ol', { class: 'steps' },
+          h('li', {}, 'In Claude (claude.ai or the Claude app) open ', h('b', {}, 'Settings → Connectors'), ' and click ', h('b', {}, 'Add custom connector'), '.'),
+          h('li', {}, 'Name it ', h('b', {}, 'Design Studio'), ', paste the link, and click ', h('b', {}, 'Add'), '.'),
+          h('li', {}, 'In a chat, turn the connector on (the tools menu) and ask: ', h('i', {}, '"Design a poster for my WiFi packages in Design Studio"'), '.')),
+        h('p', { class: 'note' }, 'Claude Code: ', h('code', { class: 'cmd' }, url ? `claude mcp add --transport http design-studio ${url}` : '…'), url ? ' ' : '', url ? btn('Copy', () => copy(`claude mcp add --transport http design-studio ${url}`, 'Command')) : null),
+        h('p', { class: 'note' }, 'Keep this tab open while Claude works. Claude cannot see your other tabs, files or passwords: only the design open here.'),
+        h('details', {}, h('summary', {}, 'Relay server'),
+          row('Address', text(s.server, (x) => { R.setServer(x); draw(); }, { placeholder: 'https://design-studio-relay.<you>.workers.dev' })),
+          h('p', { class: 'note' }, 'The relay passes messages between Claude and this page. Anyone can run their own for free: see relay/README.md in the project.')),
+        h('div', { class: 'actions' }, btn('Done', close, 'primary'))].filter(Boolean));
+    };
+    draw();
+    const off = R.onChange(() => { if ($('#dlg').open && box.isConnected) draw(); });
+    $('#dlg').addEventListener('close', off, { once: true });
+    b.append(box);
+  });
+}
+if (WEB) {
+  const cb = $('#claudeBtn');
+  cb.hidden = false;
+  const paint = (s) => { cb.classList.toggle('live', s.state === 'connected'); cb.title = s.state === 'connected' ? 'Claude is connected' : 'Connect Claude (MCP)'; };
+  paint(WEB.relay.info());
+  WEB.relay.onChange(paint);
+}
+
 async function settingsDialog() {
   const s = await (await fetch('/api/settings')).json();
   dialog((b, close) => {
@@ -906,7 +959,8 @@ async function settingsDialog() {
     b.append(h('h2', {}, 'Settings'),
       row('Default AI provider', select(s.imageProvider, [['chatgpt', 'ChatGPT Assist (your ChatGPT, by hand)'], ['pollinations', 'Pollinations (free, no key)'], ['huggingface', 'Hugging Face (free token)'], ['openai', 'OpenAI (paid key)'], ['sdwebui', 'Local SD WebUI'], ['comfyui', 'Local ComfyUI']], (x) => (v.imageProvider = x))),
       row('Background removal', select(s.bgRemoval, [['auto', 'Auto'], ['simple', 'Simple (built in)'], ['rembg', 'rembg (Python)'], ['removebg', 'remove.bg']], (x) => (v.bgRemoval = x))),
-      h('p', { class: 'note' }, 'Keys are saved only on this computer in ', h('code', {}, s.dataDir + '\\settings.json'), '. Leave a field as it is to keep the saved key.'),
+      WEB ? h('p', { class: 'note' }, 'Keys are saved only in this browser on this computer. Leave a field as it is to keep the saved key.')
+        : h('p', { class: 'note' }, 'Keys are saved only on this computer in ', h('code', {}, s.dataDir + '\\settings.json'), '. Leave a field as it is to keep the saved key.'),
       f('openaiApiKey', 'OpenAI API key', 'sk-… (paid per image)'), f('openaiModel', 'OpenAI model'), row('OpenAI quality', select(s.openaiQuality, ['low', 'medium', 'high'], (x) => (v.openaiQuality = x))),
       f('hfToken', 'Hugging Face token', 'hf_…'), f('hfModel', 'HF model'),
       f('pollinationsToken', 'Pollinations token', 'optional'), f('pollinationsModel', 'Pollinations model'),
@@ -916,7 +970,7 @@ async function settingsDialog() {
       row('Watch it', check(s.watchIncoming === 'true', (x) => (v.watchIncoming = String(x))), h('span', { class: 'hint' }, 'new images saved there go to the Incoming tray')),
       row('Auto-place', check(s.autoPlaceIncoming === 'true', (x) => (v.autoPlaceIncoming = String(x))), h('span', { class: 'hint' }, 'fill the waiting ChatGPT box automatically')),
       row('Trim borders', check(s.trimIncoming === 'true', (x) => (v.trimIncoming = String(x))), h('span', { class: 'hint' }, 'crop empty edges on import')),
-      window.studioApp ? row('ChatGPT login', btn('Sign out / clear ChatGPT session', async () => { if (await confirmBox('Sign out of ChatGPT', 'Sign out of ChatGPT in this app and delete its saved cookies?', 'Sign out', true)) { await window.studioApp.clearChatGPT(); gptView && gptView.reload(); toast('ChatGPT session cleared'); } else settingsDialog(); })) : null,
+      window.studioApp ? row('ChatGPT login', btn('Sign out / clear ChatGPT session', async () => { if (await confirmBox('Sign out of ChatGPT', 'Sign out of ChatGPT in this app and delete its saved cookies?', 'Sign out', true)) { await window.studioApp.clearChatGPT(); gptView && gptView.reload(); toast('ChatGPT session cleared'); } else settingsDialog(); })) : '',
       h('h3', { style: 'margin-top:14px' }, 'Local Stable Diffusion'),
       f('sdWebuiUrl', 'SD WebUI URL'), f('comfyUrl', 'ComfyUI URL'), f('comfyCheckpoint', 'ComfyUI checkpoint', 'e.g. sd_xl_base_1.0.safetensors'),
       h('p', { class: 'note' }, 'Free keys: ', h('a', { href: 'https://huggingface.co/settings/tokens', target: '_blank' }, 'Hugging Face'), ' · ', h('a', { href: 'https://enter.pollinations.ai', target: '_blank' }, 'Pollinations'), ' · ', h('a', { href: 'https://www.remove.bg/api', target: '_blank' }, 'remove.bg'), '. OpenAI keys: ', h('a', { href: 'https://platform.openai.com/api-keys', target: '_blank' }, 'platform.openai.com'), ' (paid).'),
@@ -936,7 +990,7 @@ function exportDialog() {
       row('Size', select('1', [['1', `Actual size (${doc.width}×${doc.height})`], ['2', `Double (${doc.width * 2}×${doc.height * 2})`], ['0.5', 'Half']], (x) => (scale = Number(x)))),
       row('JPG quality', ...slider(quality, 0.5, 1, 0.01, (x) => (quality = x), (x) => Math.round(x * 100) + '%')),
       h('div', { class: 'actions' },
-        btn('Save to Design Studio folder', async () => { const r = await callTool('export', { format, scale, quality }); if (r) toast(r, false, 8000); close(); }),
+        WEB ? null : btn('Save to Design Studio folder', async () => { const r = await callTool('export', { format, scale, quality }); if (r) toast(r, false, 8000); close(); }),
         btn('Download', () => { downloadImage(format, scale, quality); close(); }, 'primary')));
   });
 }
@@ -976,6 +1030,7 @@ document.addEventListener('click', (e) => {
     case 'delete-design': return deleteDesign();
     case 'margins': showMargins = !showMargins; b.classList.toggle('on', showMargins); return canvas.requestRenderAll();
     case 'settings': return settingsDialog();
+    case 'claude': return claudeDialog();
     case 'export': return exportDialog();
     case 'chatgpt': return toggleChatgpt();
     case 'gpt-browser': return browserRoute();
@@ -1191,7 +1246,7 @@ function renderIncoming() {
   const tray = h('div', { class: 'tray' });
   for (const it of incomingItems.slice(0, 12)) {
     const el = h('div', { class: 'it', title: `${it.name} · ${it.width}×${it.height} · ${it.source}${it.placedIn ? ' · placed' : ''}\nClick to place` },
-      h('img', { src: it.url, loading: 'lazy' }), h('span', { class: 'tag' }, it.placedIn ? '✓ placed' : it.source),
+      h('img', { src: assetSrc(it.url), loading: 'lazy' }), h('span', { class: 'tag' }, it.placedIn ? '✓ placed' : it.source),
       btn('×', async (e) => { e.stopPropagation(); await fetch('/api/incoming/remove', { method: 'POST', body: JSON.stringify({ url: it.url }) }); }, 'x'));
     el.onclick = async () => {
       const sel = selectedIds().map(layerById).find((l) => l && l.placeholder);
@@ -1663,7 +1718,7 @@ function drawRecent(openId) {
 function onThumb(id) {
   if (!homeVisible()) return;
   const img = $(`.rcard[data-id="${id}"] .th`);
-  if (img) img.innerHTML = `<img src="/thumbs/${id}.jpg?v=${Date.now()}" alt="">`;
+  if (img) img.innerHTML = `<img src="${WEB ? WEB.thumb(id) : `/thumbs/${id}.jpg?v=${Date.now()}`}" alt="">`;
 }
 $('#homeSearch').addEventListener('input', () => drawRecent(doc && doc.id));
 $('#home').addEventListener('click', async (e) => {
