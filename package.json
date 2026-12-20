@@ -1,6 +1,6 @@
 {
   "name": "claude-design-studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Open-source poster and social-graphic editor that Claude can drive over MCP, with built-in AI image generation.",
   "license": "MIT",
@@ -69,7 +69,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Design-Studio-Setup-${version}.exe"
+      "artifactName": "Design-Studio-Setup.exe"
     },
     "nsis": {
       "oneClick": false,

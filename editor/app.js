@@ -702,6 +702,7 @@ document.addEventListener('click', (e) => {
     case 'settings': return settingsDialog();
     case 'export': return exportDialog();
     case 'chatgpt': return toggleChatgpt();
+    case 'gpt-browser': return browserRoute();
     case 'gpt-capture': return captureLatest();
     case 'gpt-reload': return gptView && gptView.reload();
     case 'gpt-tip-hide': localStorage.setItem('cdsGptTip', 'hidden'); $('#gptTip').hidden = true; return;
@@ -798,7 +799,7 @@ function renderRequests() {
       h('div', { class: 'p', title: l.placeholder.prompt }, l.placeholder.prompt),
       h('div', { class: 'btns' },
         IS_APP ? btn('Put in ChatGPT', () => sendPromptToPanel(l.placeholder.prompt), 'primary') : btn('Copy & open ChatGPT', () => copyAndOpen(l.placeholder.prompt), 'primary'),
-        IS_APP ? btn('Open in browser', () => copyAndOpen(l.placeholder.prompt)) : btn('Copy', () => navigator.clipboard.writeText(l.placeholder.prompt).then(() => toast('Prompt copied')))),
+        IS_APP ? btn('Open in my browser', () => browserRoute()) : btn('Copy', () => navigator.clipboard.writeText(l.placeholder.prompt).then(() => toast('Prompt copied')))),
       h('div', { class: 'btns', style: 'margin-top:4px' },
         btn('Choose file…', () => pickRaw((file) => sendToPlaceholder(file, 'upload', l.id))),
         btn('Cancel', () => commit([{ op: 'delete', id: l.id }])))));
@@ -850,6 +851,60 @@ async function copyAndOpen(prompt) {
   try { await navigator.clipboard.writeText(prompt); } catch { /* ignore */ }
   window.open('https://chatgpt.com/', '_blank', 'noopener');
   toast('Prompt copied – paste it in ChatGPT (Ctrl+V) and press Send. Then save the image or paste it here.', false, 7000);
+}
+
+// ---------- ChatGPT in the user's own default browser (with the helper extension) ----------
+async function browserInfo() {
+  return (await fetch('/api/browser/info')).json();
+}
+
+async function browserRoute() {
+  const info = await browserInfo();
+  if (info.helperConnected) return openChatgptInBrowser(info);
+  browserSetupDialog(info);
+}
+
+async function openChatgptInBrowser(info) {
+  const p = placeholders()[0];
+  if (p) { try { await navigator.clipboard.writeText(p.placeholder.prompt); } catch { /* ignore */ } }
+  if (IS_APP) await fetch('/api/browser/open', { method: 'POST', body: JSON.stringify({ what: 'chatgpt' }) });
+  else window.open('https://chatgpt.com/', '_blank', 'noopener');
+  toast(p ? `ChatGPT opened in ${info.browser.name}. The helper types the prompt in, you press Send, and the picture comes back here.`
+    : `ChatGPT opened in ${info.browser.name}. When Claude asks for a picture, the helper types the prompt in for you.`, false, 9000);
+}
+
+function browserSetupDialog(info) {
+  const b = info.browser;
+  const extUrl = b.extensionsUrl || 'chrome://extensions';
+  dialog((body, close) => {
+    const status = h('p', { class: 'note', style: 'font-weight:600' }, '⏳ Waiting for the helper to connect…');
+    const timer = setInterval(async () => {
+      const i = await browserInfo().catch(() => null);
+      if (i && i.helperConnected) { status.textContent = '✓ Helper connected! ChatGPT in your browser now works with Design Studio.'; status.style.color = '#7ee2a8'; }
+    }, 2000);
+    $('#dlg').addEventListener('close', () => clearInterval(timer), { once: true });
+    const step = (n, title, ...rest) => h('div', { style: 'display:flex;gap:12px;margin:12px 0' },
+      h('b', { style: 'flex:none;width:26px;height:26px;border-radius:50%;background:#7c5cff;color:#fff;display:grid;place-items:center' }, String(n)),
+      h('div', { style: 'flex:1' }, h('div', { style: 'font-weight:600' }, title), ...rest));
+    const path = h('code', { style: 'display:block;margin:6px 0;word-break:break-all' }, info.extensionPath);
+    body.append(...[
+      h('h2', {}, 'Use ChatGPT in your own browser'),
+      h('p', { class: 'note' }, 'Google blocks its sign-in inside apps, but it works in your normal browser. Add the small Design Studio helper to ',
+        h('b', {}, b.name), ' once: it types Claude\'s prompt into ChatGPT for you (you press Send) and sends the pictures back into your design.'),
+      b.supported ? null : h('p', { class: 'note', style: 'color:#ffb48a' }, `${b.name} can't run the helper. Use Chrome, Edge, Brave or Opera for ChatGPT (you don't have to make it your default).`),
+      step(1, 'Open the extensions page',
+        h('div', { class: 'hint' }, 'or type ', h('code', {}, extUrl), ' in the address bar'),
+        b.exe && b.extensionsUrl ? btn(`Open it in ${b.name}`, () => fetch('/api/browser/open', { method: 'POST', body: JSON.stringify({ what: 'extensions' }) })) : null),
+      step(2, 'Turn on "Developer mode"', h('div', { class: 'hint' }, 'a switch on that page (left side in Edge, top right in Chrome)')),
+      step(3, 'Click "Load unpacked" and choose this folder', path,
+        btn('Copy folder path', () => navigator.clipboard.writeText(info.extensionPath).then(() => toast('Folder path copied: paste it in the folder box'))),
+        ' ', btn('Show folder', () => fetch('/api/browser/open', { method: 'POST', body: JSON.stringify({ what: 'extension-folder' }) }))),
+      step(4, 'Open ChatGPT and sign in (Google works)',
+        h('div', { class: 'hint' }, 'a small "◆ Design Studio" box appears in the corner when it is connected'),
+        btn('Open ChatGPT in my browser', () => openChatgptInBrowser(info), 'primary')),
+      status,
+      h('div', { class: 'actions' }, btn('Close', close))].filter(Boolean));
+  });
 }
 
 function onChatgptRequest(msg) {
@@ -942,12 +997,7 @@ function ensureGptView() {
 }
 
 function toggleChatgpt(force) {
-  if (!IS_APP) {
-    const p = placeholders()[0];
-    if (p) return copyAndOpen(p.placeholder.prompt);
-    window.open('https://chatgpt.com/', '_blank', 'noopener');
-    return;
-  }
+  if (!IS_APP) return browserRoute();
   const panel = $('#gptPanel');
   const show = force ?? panel.hidden;
   panel.hidden = !show;

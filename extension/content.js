@@ -26,7 +26,7 @@
     const body = $('body');
     if (!state.online) {
       $('status').textContent = 'Design Studio app is not running.';
-      body.innerHTML = '<div style="font-size:12px">Start it (double-click "Start Design Studio.cmd"), then come back here.</div>';
+      body.innerHTML = '<div style="font-size:12px">Open the Design Studio app on this PC. This box connects by itself.</div>';
       return;
     }
     const req = state.waiting[0];

@@ -3852,7 +3852,7 @@ var require_websocket_server = __commonJS({
 });
 
 // src/server/index.ts
-var import_node_fs8 = __toESM(require("node:fs"), 1);
+var import_node_fs9 = __toESM(require("node:fs"), 1);
 var import_node_http = __toESM(require("node:http"), 1);
 var import_node_path8 = __toESM(require("node:path"), 1);
 
@@ -4119,7 +4119,7 @@ var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
 var ROOT = import_node_path.default.resolve(__dirname, "..");
-var VERSION = "0.1.0";
+var VERSION = "0.1.1";
 var PORT = Number(process.env.CDS_PORT || 5178);
 var HOST = "127.0.0.1";
 var DATA_DIR = import_node_path.default.resolve(process.env.CDS_HOME || import_node_path.default.join(import_node_os.default.homedir(), "Documents", "Design Studio"));
@@ -4701,16 +4701,63 @@ var Renderer = class {
   }
 };
 
-// src/server/store.ts
+// src/server/browser.ts
+var import_node_child_process2 = require("node:child_process");
 var import_node_fs5 = __toESM(require("node:fs"), 1);
+var KNOWN = [
+  [/^ChromeHTML/i, "Google Chrome", "chrome://extensions"],
+  [/^MSEdge/i, "Microsoft Edge", "edge://extensions"],
+  [/^Brave/i, "Brave", "brave://extensions"],
+  [/^Opera ?GX/i, "Opera GX", "opera://extensions"],
+  [/^Opera/i, "Opera", "opera://extensions"],
+  [/^Vivaldi/i, "Vivaldi", "vivaldi://extensions"],
+  [/^Firefox/i, "Firefox", null]
+];
+function reg(key, value) {
+  try {
+    const args = ["query", key, ...value ? ["/v", value] : ["/ve"]];
+    return (0, import_node_child_process2.execFileSync)("reg", args, { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return "";
+  }
+}
+function defaultBrowser() {
+  const unknown = { id: "", name: "your browser", exe: null, extensionsUrl: null, supported: true };
+  if (process.platform !== "win32") return unknown;
+  const prog = (reg("HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice", "ProgId").match(/ProgId\s+REG_SZ\s+(.+)/) || [])[1]?.trim();
+  if (!prog) return unknown;
+  const known = KNOWN.find(([re]) => re.test(prog));
+  const cmd = (reg(`HKCR\\${prog}\\shell\\open\\command`).match(/REG_SZ\s+(.+)/) || [])[1] || "";
+  const exe = (cmd.match(/^"([^"]+)"/) || cmd.match(/^(\S+\.exe)/i) || [])[1] || null;
+  return {
+    id: prog,
+    name: known ? known[1] : "your browser",
+    exe: exe && import_node_fs5.default.existsSync(exe) ? exe : null,
+    extensionsUrl: known ? known[2] : null,
+    supported: !(known && known[2] === null)
+  };
+}
+function openInDefaultBrowserExe(url) {
+  const b = defaultBrowser();
+  if (!b.exe) return false;
+  (0, import_node_child_process2.spawn)(b.exe, [url], { detached: true, stdio: "ignore", windowsHide: false }).unref();
+  return true;
+}
+function showFolder(dir) {
+  const [cmd, args] = process.platform === "win32" ? ["explorer", [dir]] : process.platform === "darwin" ? ["open", [dir]] : ["xdg-open", [dir]];
+  (0, import_node_child_process2.spawn)(cmd, args, { detached: true, stdio: "ignore" }).unref();
+}
+
+// src/server/store.ts
+var import_node_fs6 = __toESM(require("node:fs"), 1);
 var import_node_path5 = __toESM(require("node:path"), 1);
 var import_node_events2 = require("node:events");
 var STATE_FILE = import_node_path5.default.join(DATA_DIR, "state.json");
 var MAX_HISTORY = 150;
 function writeJson(file, data) {
   const tmp = file + ".tmp";
-  import_node_fs5.default.writeFileSync(tmp, JSON.stringify(data, null, 2));
-  import_node_fs5.default.renameSync(tmp, file);
+  import_node_fs6.default.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  import_node_fs6.default.renameSync(tmp, file);
 }
 var Store = class extends import_node_events2.EventEmitter {
   doc;
@@ -4721,7 +4768,7 @@ var Store = class extends import_node_events2.EventEmitter {
   load() {
     let id;
     try {
-      id = JSON.parse(import_node_fs5.default.readFileSync(STATE_FILE, "utf8")).currentId;
+      id = JSON.parse(import_node_fs6.default.readFileSync(STATE_FILE, "utf8")).currentId;
     } catch {
     }
     const doc = id && this.readDoc(id);
@@ -4730,7 +4777,7 @@ var Store = class extends import_node_events2.EventEmitter {
   }
   readDoc(id) {
     try {
-      return JSON.parse(import_node_fs5.default.readFileSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), "utf8"));
+      return JSON.parse(import_node_fs6.default.readFileSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), "utf8"));
     } catch {
       return null;
     }
@@ -4796,9 +4843,9 @@ var Store = class extends import_node_events2.EventEmitter {
     return doc;
   }
   list() {
-    return import_node_fs5.default.readdirSync(DIRS.designs).filter((f) => f.endsWith(".json")).map((f) => {
+    return import_node_fs6.default.readdirSync(DIRS.designs).filter((f) => f.endsWith(".json")).map((f) => {
       try {
-        const d = JSON.parse(import_node_fs5.default.readFileSync(import_node_path5.default.join(DIRS.designs, f), "utf8"));
+        const d = JSON.parse(import_node_fs6.default.readFileSync(import_node_path5.default.join(DIRS.designs, f), "utf8"));
         return { id: d.id, name: d.name, width: d.width, height: d.height, layers: d.layers.length, updatedAt: d.updatedAt };
       } catch {
         return null;
@@ -4807,7 +4854,7 @@ var Store = class extends import_node_events2.EventEmitter {
   }
   delete(id) {
     if (id === this.doc.id) throw new Error("Cannot delete the open design");
-    import_node_fs5.default.rmSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), { force: true });
+    import_node_fs6.default.rmSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), { force: true });
   }
   changed(origin) {
     this.scheduleSave();
@@ -4834,19 +4881,19 @@ var Store = class extends import_node_events2.EventEmitter {
 };
 
 // src/server/tools.ts
-var import_node_child_process3 = require("node:child_process");
-var import_node_fs7 = __toESM(require("node:fs"), 1);
+var import_node_child_process4 = require("node:child_process");
+var import_node_fs8 = __toESM(require("node:fs"), 1);
 var import_node_path7 = __toESM(require("node:path"), 1);
 
 // src/server/providers/bgremove.ts
-var import_node_child_process2 = require("node:child_process");
-var import_node_fs6 = __toESM(require("node:fs"), 1);
+var import_node_child_process3 = require("node:child_process");
+var import_node_fs7 = __toESM(require("node:fs"), 1);
 var import_node_os3 = __toESM(require("node:os"), 1);
 var import_node_path6 = __toESM(require("node:path"), 1);
 var rembgAvailable = null;
 function run(cmd, args) {
   return new Promise((resolve) => {
-    const p = (0, import_node_child_process2.spawn)(cmd, args, { windowsHide: true });
+    const p = (0, import_node_child_process3.spawn)(cmd, args, { windowsHide: true });
     let err = "";
     p.stderr.on("data", (d) => err += d);
     p.on("error", (e) => resolve({ code: -1, err: e.message }));
@@ -4860,15 +4907,15 @@ async function hasRembg() {
   return rembgAvailable;
 }
 async function rembg(buf) {
-  const dir = import_node_fs6.default.mkdtempSync(import_node_path6.default.join(import_node_os3.default.tmpdir(), "cds-rembg-"));
+  const dir = import_node_fs7.default.mkdtempSync(import_node_path6.default.join(import_node_os3.default.tmpdir(), "cds-rembg-"));
   const inp = import_node_path6.default.join(dir, "in.png"), out = import_node_path6.default.join(dir, "out.png");
-  import_node_fs6.default.writeFileSync(inp, buf);
+  import_node_fs7.default.writeFileSync(inp, buf);
   try {
     const r = await run(PY, ["-c", REMBG_PY, "i", inp, out]);
-    if (r.code !== 0 || !import_node_fs6.default.existsSync(out)) throw new Error(`rembg failed: ${r.err.slice(-400)}`);
-    return import_node_fs6.default.readFileSync(out);
+    if (r.code !== 0 || !import_node_fs7.default.existsSync(out)) throw new Error(`rembg failed: ${r.err.slice(-400)}`);
+    return import_node_fs7.default.readFileSync(out);
   } finally {
-    import_node_fs6.default.rmSync(dir, { recursive: true, force: true });
+    import_node_fs7.default.rmSync(dir, { recursive: true, force: true });
   }
 }
 async function removebg(buf, key) {
@@ -4903,7 +4950,7 @@ var text = (t, extra = []) => ({ content: [{ type: "text", text: t }, ...extra] 
 var EDITOR_URL = `http://localhost:${PORT}/`;
 function openInBrowser(url) {
   const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", '""', url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-  (0, import_node_child_process3.spawn)(cmd, args, { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  (0, import_node_child_process4.spawn)(cmd, args, { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 var COMMON = ["name", "x", "y", "width", "height", "rotation", "opacity", "blendMode", "shadow", "visible", "locked", "flipX", "flipY"];
 var TEXT = ["text", "fontFamily", "fontSize", "fontWeight", "fontStyle", "fill", "gradient", "letterSpacing", "lineHeight", "align", "stroke", "strokeWidth", "underline"];
@@ -5193,8 +5240,8 @@ ${layers.map((l) => JSON.stringify(l)).join("\n")}`);
       const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:T]/g, "-").slice(0, 19);
       file = import_node_path7.default.join(DIRS.exports, `${base}-${stamp}.${format}`);
     }
-    import_node_fs7.default.mkdirSync(import_node_path7.default.dirname(file), { recursive: true });
-    import_node_fs7.default.writeFileSync(file, buf);
+    import_node_fs8.default.mkdirSync(import_node_path7.default.dirname(file), { recursive: true });
+    import_node_fs8.default.writeFileSync(file, buf);
     const w = Math.round(doc.width * (a.scale || 1)), h = Math.round(doc.height * (a.scale || 1));
     return text(`Exported ${format.toUpperCase()} ${w}\xD7${h}px to ${file} (${Math.round(buf.length / 1024)} KB).`);
   }
@@ -5395,7 +5442,7 @@ function serveStatic(urlPath, res) {
   if (urlPath === "/") urlPath = "/index.html";
   if (urlPath === "/vendor/fabric.min.js") {
     const vendored = import_node_path8.default.join(ROOT, "editor", "vendor", "fabric.min.js");
-    const file = import_node_fs8.default.existsSync(vendored) ? vendored : import_node_path8.default.join(ROOT, "node_modules", "fabric", "dist", "index.min.js");
+    const file = import_node_fs9.default.existsSync(vendored) ? vendored : import_node_path8.default.join(ROOT, "node_modules", "fabric", "dist", "index.min.js");
     return streamFile(file, res);
   }
   for (const [prefix, dir] of Object.entries(STATIC_ROOTS)) {
@@ -5408,7 +5455,7 @@ function serveStatic(urlPath, res) {
   res.writeHead(404).end("Not found");
 }
 function streamFile(file, res) {
-  import_node_fs8.default.stat(file, (err, st) => {
+  import_node_fs9.default.stat(file, (err, st) => {
     if (err || !st.isFile()) {
       res.writeHead(404).end("Not found");
       return;
@@ -5420,7 +5467,7 @@ function streamFile(file, res) {
       "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
       "Access-Control-Allow-Origin": "*"
     });
-    import_node_fs8.default.createReadStream(file).pipe(res);
+    import_node_fs9.default.createReadStream(file).pipe(res);
   });
 }
 async function main() {
@@ -5437,6 +5484,7 @@ async function main() {
   const incoming = new Incoming((buf, name, source) => tools.importIncoming(buf, name, source).then(() => void 0));
   tools.incoming = incoming;
   incoming.restart();
+  let helperSeen = 0;
   const server = import_node_http.default.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     const p = url.pathname;
@@ -5447,8 +5495,29 @@ async function main() {
       const extension2 = !!origin && /^(chrome|extension|moz)-extension:\/\//.test(origin) && ["/api/ping", "/api/chatgpt/pending", "/api/incoming/add"].includes(p);
       if (!local && !extension2) return sendJson(res, 403, { error: "Forbidden origin" });
       if (p === "/api/chatgpt/pending") {
+        if (extension2 || url.searchParams.get("from") === "helper") helperSeen = Date.now();
         const waiting = store.doc.layers.filter((l) => l.placeholder).map((l) => ({ layerId: l.id, name: l.name, prompt: l.placeholder.prompt, requestedAt: l.placeholder.requestedAt }));
         return sendJson(res, 200, { design: store.doc.name, waiting });
+      }
+      if (p === "/api/browser/info") {
+        return sendJson(res, 200, { browser: defaultBrowser(), extensionPath: import_node_path8.default.join(ROOT, "extension"), helperConnected: Date.now() - helperSeen < 1e4 });
+      }
+      if (p === "/api/browser/open" && req.method === "POST") {
+        const { what } = JSON.parse((await readBody(req)).toString("utf8") || "{}");
+        if (what === "chatgpt") {
+          openInBrowser("https://chatgpt.com/");
+          return sendJson(res, 200, { ok: true });
+        }
+        if (what === "extensions") {
+          const b = defaultBrowser();
+          const ok = !!b.extensionsUrl && openInDefaultBrowserExe(b.extensionsUrl);
+          return sendJson(res, 200, { ok, url: b.extensionsUrl });
+        }
+        if (what === "extension-folder") {
+          showFolder(import_node_path8.default.join(ROOT, "extension"));
+          return sendJson(res, 200, { ok: true });
+        }
+        return sendJson(res, 400, { error: "unknown" });
       }
       if (p === "/api/ping") return sendJson(res, 200, { app: "claude-design-studio", version: VERSION, dataDir: DATA_DIR, pid: process.pid });
       if (p === "/api/doc" && req.method === "GET") return sendJson(res, 200, store.doc);

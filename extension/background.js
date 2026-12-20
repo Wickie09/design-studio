@@ -11,7 +11,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     try {
       if (msg.type === 'poll') {
-        const r = await fetch(`${STUDIO}/api/chatgpt/pending`);
+        const r = await fetch(`${STUDIO}/api/chatgpt/pending?from=helper`);
         const j = await r.json();
         reply({ ok: true, waiting: j.waiting, design: j.design, filled: await filledSet() });
       } else if (msg.type === 'mark-filled') {

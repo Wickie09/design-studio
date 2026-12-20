@@ -45,10 +45,12 @@ fully automatic route is the official API key (option 2).
    already make it transparent), empty borders are trimmed, and it's fitted to the box. Everything
    that comes in is also kept in the **Incoming** tray on the left; click one to place it again.
 
-### ChatGPT in your normal browser (Edge extension)
+### ChatGPT in your normal browser (helper extension)
 
 If you sign in to ChatGPT with **Google**, use this: Google blocks its login inside apps, but
-your normal Edge (or Chrome) is fine. The small **Design Studio – ChatGPT helper** extension
+your normal browser (Chrome, Edge, Brave, Opera, Vivaldi) is fine. In the app click **💬 ChatGPT →
+Open in my browser**: it finds your default browser and walks you through adding the helper, with
+a live "✓ Helper connected" check. The small **Design Studio – ChatGPT helper** extension
 connects your ChatGPT tab to Design Studio on this PC:
 
 - When Claude asks for an image, it **types the prompt into ChatGPT for you** (only if the
@@ -60,9 +62,10 @@ connects your ChatGPT tab to Design Studio on this PC:
   sends nothing anywhere else.
 
 **Install it once:**
-1. In Edge open `edge://extensions` (Chrome: `chrome://extensions`).
+1. Open your browser's extensions page: `chrome://extensions`, `edge://extensions`, `brave://extensions`…
 2. Turn on **Developer mode** (left side in Edge, top right in Chrome).
-3. Click **Load unpacked** and choose the `extension` folder inside `claude-design-studio`.
+3. Click **Load unpacked** and choose the `extension` folder (the app shows its exact path; with the
+   installer it is `%LOCALAPPDATA%\Programs\Design Studio\resources\app\extension`).
 4. Open or refresh chatgpt.com and sign in as usual. Keep Design Studio running.
 
 Like the app panel, it depends on how chatgpt.com looks today and may need an update when
@@ -235,7 +238,7 @@ with the ChatGPT panel), `extension` (Edge/Chrome ChatGPT helper).
 
 ```powershell
 npm install
-npm run dist      # creates release\Design-Studio-Setup-<version>.exe
+npm run dist      # creates release\Design-Studio-Setup.exe
 ```
 
 The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the

@@ -1,12 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Design Studio – ChatGPT helper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connects your own ChatGPT tab to Design Studio on this PC: types Claude's image prompt for you (you press Send) and sends the images you make into your design.",
+  "permissions": ["storage"],
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://*.oaiusercontent.com/*",
-    "http://127.0.0.1:5178/*"
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [

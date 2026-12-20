@@ -8,6 +8,7 @@ import { DATA_DIR, DIRS, HOST, maskedSettings, PORT, ROOT, saveSettings, VERSION
 import { PROVIDERS } from './providers/images';
 import { Incoming } from './incoming';
 import { Renderer } from './renderer';
+import { defaultBrowser, openInDefaultBrowserExe, showFolder } from './browser';
 import { Doc, Store } from './store';
 import { EDITOR_URL, openInBrowser, Tools } from './tools';
 
@@ -100,6 +101,7 @@ async function main() {
   tools.incoming = incoming;
   incoming.restart();
 
+  let helperSeen = 0; // last time the browser helper extension checked in
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const p = url.pathname;
@@ -112,8 +114,25 @@ async function main() {
       const extension = !!origin && /^(chrome|extension|moz)-extension:\/\//.test(origin) && ['/api/ping', '/api/chatgpt/pending', '/api/incoming/add'].includes(p);
       if (!local && !extension) return sendJson(res, 403, { error: 'Forbidden origin' });
       if (p === '/api/chatgpt/pending') {
+        if (extension || url.searchParams.get('from') === 'helper') helperSeen = Date.now();
         const waiting = store.doc.layers.filter((l) => l.placeholder).map((l) => ({ layerId: l.id, name: l.name, prompt: l.placeholder.prompt, requestedAt: l.placeholder.requestedAt }));
         return sendJson(res, 200, { design: store.doc.name, waiting });
+      }
+
+      // Default-browser route for ChatGPT (Google sign-in is blocked inside apps, not in real browsers)
+      if (p === '/api/browser/info') {
+        return sendJson(res, 200, { browser: defaultBrowser(), extensionPath: path.join(ROOT, 'extension'), helperConnected: Date.now() - helperSeen < 10000 });
+      }
+      if (p === '/api/browser/open' && req.method === 'POST') {
+        const { what } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+        if (what === 'chatgpt') { openInBrowser('https://chatgpt.com/'); return sendJson(res, 200, { ok: true }); }
+        if (what === 'extensions') {
+          const b = defaultBrowser();
+          const ok = !!b.extensionsUrl && openInDefaultBrowserExe(b.extensionsUrl);
+          return sendJson(res, 200, { ok, url: b.extensionsUrl });
+        }
+        if (what === 'extension-folder') { showFolder(path.join(ROOT, 'extension')); return sendJson(res, 200, { ok: true }); }
+        return sendJson(res, 400, { error: 'unknown' });
       }
 
       if (p === '/api/ping') return sendJson(res, 200, { app: 'claude-design-studio', version: VERSION, dataDir: DATA_DIR, pid: process.pid });

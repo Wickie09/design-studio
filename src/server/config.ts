@@ -4,7 +4,7 @@ import path from 'node:path';
 
 // dist/server.cjs -> project root is one level up
 export const ROOT = path.resolve(__dirname, '..');
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const PORT = Number(process.env.CDS_PORT || 5178);
 export const HOST = '127.0.0.1';
 
