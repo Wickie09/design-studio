@@ -122,9 +122,16 @@ export class Store extends EventEmitter {
   }
 
   delete(id: string) {
-    if (id === this.doc.id) throw new Error('Cannot delete the open design');
+    const isOpen = id === this.doc.id;
+    if (isOpen && this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     fs.rmSync(path.join(DIRS.designs, `${id}.json`), { force: true });
     fs.rmSync(path.join(DIRS.thumbs, `${id}.jpg`), { force: true });
+    if (isOpen) {
+      // the open design was deleted: switch to the most recent other one, or a fresh blank design
+      const next = this.list().find((d: any) => d.id !== id);
+      const doc = (next && this.readDoc(next.id)) || (createDoc({ name: 'Untitled design', preset: 'portrait-4x5' }) as Doc);
+      this.setDoc(doc, 'delete');
+    }
   }
 
   private changed(origin: string) {

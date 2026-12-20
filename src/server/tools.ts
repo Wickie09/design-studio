@@ -24,7 +24,7 @@ export function openInBrowser(url: string) {
 
 const COMMON = ['name', 'x', 'y', 'width', 'height', 'rotation', 'opacity', 'blendMode', 'shadow', 'visible', 'locked', 'flipX', 'flipY'];
 const TEXT = ['text', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fill', 'gradient', 'letterSpacing', 'lineHeight', 'align', 'stroke', 'strokeWidth', 'underline'];
-const SHAPE = ['shape', 'fill', 'gradient', 'stroke', 'strokeWidth', 'cornerRadius', 'points', 'innerRadius', 'sides', 'dash'];
+const SHAPE = ['shape', 'fill', 'gradient', 'stroke', 'strokeWidth', 'cornerRadius', 'points', 'innerRadius', 'sides', 'dash', 'path', 'softness'];
 const IMAGE = ['crop', 'filters', 'cornerRadius', 'mask'];
 
 function pick(args: Record<string, any>, keys: string[]) {
@@ -126,7 +126,8 @@ export class Tools {
     const d = this.store.doc;
     const layers = d.layers.map((l, i) => summarize(l, i));
     const head = JSON.stringify({ id: d.id, name: d.name, width: d.width, height: d.height, background: d.background });
-    return text(`Design: ${head}\nLayers (index 0 = bottom, last = top):\n${layers.map((l) => JSON.stringify(l)).join('\n')}`);
+    const groups = (d as any).groups && (d as any).groups.length ? `\nGroups (layers join one via "group"): ${JSON.stringify((d as any).groups)}` : '';
+    return text(`Design: ${head}\nLayers (index 0 = bottom, last = top):\n${layers.map((l) => JSON.stringify(l)).join('\n')}${groups}`);
   }
 
   // ---------- add layers ----------
@@ -260,6 +261,24 @@ export class Tools {
     this.apply([op]);
     const i = this.store.doc.layers.findIndex((l) => l.id === a.id);
     return text(`Moved ${a.id} to index ${i} of ${this.store.doc.layers.length - 1} (0 = bottom).`);
+  }
+
+  t_group_layers(a: any) {
+    const op: Op = { op: 'group', ids: a.ids, name: a.name };
+    this.apply([op]);
+    return text(`Grouped ${a.ids.length} layers as group ${op.id} ("${a.name || 'Group'}").`);
+  }
+
+  t_ungroup_layers(a: any) {
+    this.apply([{ op: 'ungroup', id: a.id }]);
+    return text(`Ungrouped ${a.id}; its layers stay where they are.`);
+  }
+
+  t_update_group(a: any) {
+    const props = { ...(a.props || {}) };
+    for (const k of ['name', 'visible', 'locked', 'collapsed']) if (a[k] !== undefined) props[k] = a[k];
+    this.apply([{ op: 'group_update', id: a.id, props }]);
+    return text(`Updated group ${a.id}.`);
   }
 
   t_duplicate_layer(a: any) {

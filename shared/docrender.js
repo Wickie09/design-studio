@@ -248,10 +248,11 @@ async function applyLayer(obj, layer, opts) {
         sx = w / Math.max(1, obj.width); sy = h / Math.max(1, obj.height);
         obj.set({
           fill: null, strokeDashArray: layer.dash || null, strokeLineCap: 'round', strokeLineJoin: 'round',
-          strokeWidth: Math.max(0.5, layer.strokeWidth || 8),
+          strokeWidth: Math.max(0.5, layer.strokeWidth || 8), objectCaching: !layer.softness,
           stroke: layer.gradient ? makeGradient(layer.gradient, Math.max(1, obj.width), Math.max(1, obj.height)) : layer.fill || layer.stroke || '#000',
           scaleX: sx, scaleY: sy,
         });
+        softEdge(obj, layer.softness || 0);
       } else {
         const key = `${obj.layerKind}|${layer.points}|${layer.innerRadius}|${layer.sides}`;
         if (obj._dsPolyKey !== key) {
@@ -281,6 +282,22 @@ async function applyLayer(obj, layer, opts) {
   return obj;
 }
 
+// Soft brush: blur the stroke's edge. The blur is in design pixels, so it is scaled with the view.
+function softEdge(obj, soft) {
+  obj._dsSoft = soft;
+  if (obj._dsSoftPatched) return;
+  obj._dsSoftPatched = true;
+  const base = obj._render;
+  obj._render = function (ctx) {
+    if (this._dsSoft > 0) {
+      const m = ctx.getTransform();
+      ctx.filter = `blur(${(this._dsSoft * Math.hypot(m.a, m.b)).toFixed(2)}px)`;
+    }
+    base.call(this, ctx);
+    ctx.filter = 'none';
+  };
+}
+
 // Bring a Fabric canvas in line with a document. Reuses existing objects by layer id.
 export async function syncCanvas(canvas, doc, opts = {}) {
   await ensureDocFonts(doc);
@@ -288,7 +305,11 @@ export async function syncCanvas(canvas, doc, opts = {}) {
   const existing = new Map();
   for (const o of canvas.getObjects()) if (o.layerId) existing.set(o.layerId, o);
   const wanted = [];
-  for (const layer of doc.layers) {
+  const groups = new Map((doc.groups || []).map((g) => [g.id, g]));
+  for (const raw of doc.layers) {
+    // a hidden or locked group hides / locks everything in it
+    const g = raw.group && groups.get(raw.group);
+    const layer = g && (g.visible === false || g.locked) ? { ...raw, visible: raw.visible !== false && g.visible !== false, locked: raw.locked || !!g.locked } : raw;
     let obj = existing.get(layer.id);
     if (obj && obj.layerKind !== kindOf(layer)) { canvas.remove(obj); obj = null; }
     try {

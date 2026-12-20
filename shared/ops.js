@@ -5,7 +5,8 @@
 // {
 //   id, name, width, height, rev,
 //   background: { type: 'solid', color } | { type: 'linear' | 'radial', angle, stops: [{ offset, color }] },
-//   layers: [ ...bottom to top... ]
+//   layers: [ ...bottom to top... ],
+//   groups: [{ id, name, collapsed, visible, locked }]   (a layer joins one with layer.group = id)
 // }
 // Every layer has: id, type ('text' | 'image' | 'shape'), name, visible, locked,
 // x, y (top-left of the un-rotated box), width, height, rotation (degrees, around the centre),
@@ -131,6 +132,7 @@ const TYPE_DEFAULTS = {
     sides: 6,
     dash: null,
     path: null, // SVG path data for shape 'path' (brush strokes)
+    softness: 0, // brush strokes: blur of the edge in px (0 = hard)
   },
 };
 
@@ -167,8 +169,22 @@ const MERGE_KEYS = new Set(['filters']);
 // Apply a list of edit operations to a document (mutates and returns it).
 export function applyOps(doc, ops) {
   for (const op of ops) applyOp(doc, op);
+  tidyGroups(doc);
   doc.updatedAt = new Date().toISOString();
   return doc;
+}
+
+// Groups (folders) in the layers panel. Members stay in doc.layers; a group is drawn
+// hidden/locked when its folder is.
+export function groupOf(doc, layer) {
+  return (layer && layer.group && (doc.groups || []).find((g) => g.id === layer.group)) || null;
+}
+function tidyGroups(doc) {
+  if (!Array.isArray(doc.groups)) doc.groups = [];
+  const used = new Set(doc.layers.map((l) => l.group).filter(Boolean));
+  doc.groups = doc.groups.filter((g) => used.has(g.id));
+  const ids = new Set(doc.groups.map((g) => g.id));
+  for (const l of doc.layers) if (l.group && !ids.has(l.group)) l.group = null;
 }
 
 export function applyOp(doc, op) {
@@ -220,12 +236,54 @@ export function applyOp(doc, op) {
       doc.layers = next;
       return;
     }
+    case 'group': {
+      // put layers (ids) into a new group, gathered together where the top-most one is
+      const ids = (op.ids || []).filter((id) => findLayer(doc, id));
+      if (!ids.length) throw new Error('group needs ids of existing layers');
+      if (!Array.isArray(doc.groups)) doc.groups = [];
+      const g = { id: op.id && !doc.groups.some((x) => x.id === op.id) ? op.id : newId('g'), name: op.name || 'Group ' + (doc.groups.length + 1), collapsed: false, visible: true, locked: false };
+      doc.groups.push(g);
+      const members = doc.layers.filter((l) => ids.includes(l.id));
+      const top = Math.max(...members.map((l) => doc.layers.indexOf(l)));
+      const above = doc.layers.slice(top + 1);
+      const rest = doc.layers.slice(0, top + 1).filter((l) => !ids.includes(l.id));
+      members.forEach((l) => { l.group = g.id; });
+      doc.layers = [...rest, ...members, ...above];
+      op.id = g.id;
+      return;
+    }
+    case 'ungroup': {
+      for (const l of doc.layers) if (l.group === op.id) l.group = null;
+      doc.groups = (doc.groups || []).filter((g) => g.id !== op.id);
+      return;
+    }
+    case 'group_update': {
+      const g = (doc.groups || []).find((x) => x.id === op.id);
+      if (!g) throw new Error(`No group with id "${op.id}"`);
+      for (const k of ['name', 'collapsed', 'visible', 'locked']) if (op.props && op.props[k] !== undefined) g[k] = op.props[k];
+      return;
+    }
+    case 'group_move': {
+      // move a whole group up/down/top/bottom in the stack, keeping its members together
+      const members = doc.layers.filter((l) => l.group === op.id);
+      if (!members.length) return;
+      const rest = doc.layers.filter((l) => l.group !== op.id);
+      const first = doc.layers.indexOf(members[0]);
+      let at = rest.filter((l) => doc.layers.indexOf(l) < first).length;
+      if (op.to === 'top') at = rest.length; else if (op.to === 'bottom') at = 0;
+      else if (op.to === 'up') at = Math.min(rest.length, at + 1); else if (op.to === 'down') at = Math.max(0, at - 1);
+      else if (op.above || op.below) { const r = rest.findIndex((l) => l.id === (op.above || op.below)); if (r >= 0) at = op.above ? r + 1 : r; }
+      rest.splice(at, 0, ...members);
+      doc.layers = rest;
+      return;
+    }
     case 'canvas': {
       const p = op.props || {};
       if (p.name != null) doc.name = String(p.name);
       if (p.width) doc.width = Math.round(p.width);
       if (p.height) doc.height = Math.round(p.height);
       if (p.background !== undefined) doc.background = normalizeBackground(p.background) || defaultBackground();
+      if (p.guides !== undefined) doc.guides = (Array.isArray(p.guides) ? p.guides : []).filter((g) => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(g.pos)).map((g) => ({ axis: g.axis, pos: Math.round(g.pos * 10) / 10 }));
       return;
     }
     case 'replace': {

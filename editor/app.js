@@ -64,12 +64,14 @@ function connect() {
       $('[data-act=undo]').disabled = !msg.canUndo;
       $('[data-act=redo]').disabled = !msg.canRedo;
       homeOnDoc(msg);
+      tabsOnDoc(msg);
       if (pending > 0) return; // more of our own edits are on the way; wait for the last echo
       const sizeChanged = !doc || doc.width !== msg.doc.width || doc.height !== msg.doc.height || doc.id !== msg.doc.id;
       if (doc && doc.id !== msg.doc.id) { canvas.discardActiveObject(); panelId = null; }
       doc = msg.doc;
       $('#docName').textContent = `${doc.name} · ${doc.width}×${doc.height}`;
       if (sizeChanged) fitZoom();
+      drawGuides();
       scheduleSync();
       renderLayers();
       renderRequests();
@@ -116,21 +118,28 @@ function scheduleSync() {
 }
 
 function setZoom(z, focus) {
-  const st = $('#stage');
+  const st = $('#stage'), ab = $('#artboard');
   // keep the point under the cursor (or the middle of the view) in place
   const fx = focus ? focus.x : st.clientWidth / 2, fy = focus ? focus.y : st.clientHeight / 2;
-  const ax = (st.scrollLeft + fx) / Math.max(1, st.scrollWidth), ay = (st.scrollTop + fy) / Math.max(1, st.scrollHeight);
-  zoom = Math.max(0.05, Math.min(4, z));
+  const old = zoom || 1;
+  const dx = (st.scrollLeft + fx - ab.offsetLeft) / old, dy = (st.scrollTop + fy - ab.offsetTop) / old;
+  zoom = Math.max(0.05, Math.min(8, z));
+  // room around the artboard so there is always something to scroll, like a pasteboard
+  ab.style.margin = `${Math.round(st.clientHeight * 0.45)}px ${Math.round(st.clientWidth * 0.45)}px`;
   canvas.setDimensions({ width: Math.round(doc.width * zoom), height: Math.round(doc.height * zoom) });
   canvas.setZoom(zoom);
   $('#zoomLabel').textContent = Math.round(zoom * 100) + '%';
   canvas.requestRenderAll();
-  st.scrollLeft = ax * st.scrollWidth - fx;
-  st.scrollTop = ay * st.scrollHeight - fy;
+  st.scrollLeft = dx * zoom + ab.offsetLeft - fx;
+  st.scrollTop = dy * zoom + ab.offsetTop - fy;
+  drawGuides();
+  drawRulers();
 }
 function fitZoom() {
-  const st = $('#stage');
+  const st = $('#stage'), ab = $('#artboard');
   setZoom(Math.min((st.clientWidth - 80) / doc.width, (st.clientHeight - 80) / doc.height));
+  st.scrollLeft = ab.offsetLeft + ab.offsetWidth / 2 - st.clientWidth / 2;
+  st.scrollTop = ab.offsetTop + ab.offsetHeight / 2 - st.clientHeight / 2;
 }
 window.addEventListener('resize', () => doc && fitZoom());
 
@@ -143,6 +152,7 @@ canvas.on('object:moving', (e) => {
   const me = rectOf(t);
   const skip = new Set(t instanceof F.ActiveSelection ? t.getObjects() : [t]);
   const xs = [0, doc.width / 2, doc.width], ys = [0, doc.height / 2, doc.height];
+  if (guidesOn) for (const g of doc.guides || []) (g.axis === 'x' ? xs : ys).push(g.pos);
   if (showMargins) { xs.push(60, doc.width - 60); ys.push(60, doc.height - 60); }
   for (const o of canvas.getObjects()) {
     if (skip.has(o) || !o.layerId || !o.visible) continue;
@@ -247,9 +257,15 @@ function renderLayers() {
   const ul = $('#layers');
   const sel = new Set(selectedIds());
   ul.innerHTML = '';
+  const groups = new Map((doc.groups || []).map((g) => [g.id, g]));
+  let lastGroup = null;
   [...doc.layers].reverse().forEach((l) => {
+    const g = l.group ? groups.get(l.group) : null;
+    if (g && lastGroup !== g.id) ul.appendChild(groupRow(g, sel));
+    lastGroup = g ? g.id : null;
+    if (g && g.collapsed) return;
     const li = document.createElement('li');
-    li.className = (sel.has(l.id) ? 'sel ' : '') + (l.visible === false ? 'hidden' : '');
+    li.className = (sel.has(l.id) ? 'sel ' : '') + (l.visible === false ? 'hidden ' : '') + (g ? 'in-grp' : '');
     li.draggable = true;
     li.innerHTML = `<span class="ic">${ICON[l.type === 'shape' ? l.shape : l.type] || '?'}</span><span class="name"></span>
       <button class="tg vis ${l.visible === false ? 'off' : ''}" data-t="vis" title="${l.visible === false ? 'Show layer' : 'Hide layer'}">${l.visible === false ? SVG_EYE_OFF : SVG_EYE}</button>
@@ -270,7 +286,7 @@ function renderLayers() {
       inp.onblur = done;
       inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = l.name; inp.blur(); } };
     };
-    li.ondragstart = () => { dragId = l.id; };
+    li.ondragstart = () => { dragId = l.id; dragGroup = null; };
     li.ondragover = (e) => {
       e.preventDefault();
       const below = e.offsetY > li.clientHeight / 2;
@@ -281,13 +297,80 @@ function renderLayers() {
       e.preventDefault();
       const below = li.classList.contains('drop-below');
       li.classList.remove('drop-above', 'drop-below');
-      if (!dragId || dragId === l.id) return;
       // list is shown top-first, so "drop below" in the list means "below" in the stack
-      commit([{ op: 'move', id: dragId, [below ? 'below' : 'above']: l.id }]);
+      if (dragGroup) { if (l.group !== dragGroup) commit([{ op: 'group_move', id: dragGroup, [below ? 'below' : 'above']: l.id }]); dragGroup = null; return; }
+      if (!dragId || dragId === l.id) return;
+      // dropping next to a layer also puts it in (or takes it out of) that layer's group
+      commit([{ op: 'move', id: dragId, [below ? 'below' : 'above']: l.id }, { op: 'update', id: dragId, props: { group: l.group || null } }]);
       dragId = null;
     };
     ul.appendChild(li);
   });
+}
+
+let dragGroup = null;
+function groupRow(g, sel) {
+  const ids = doc.layers.filter((l) => l.group === g.id).map((l) => l.id);
+  const li = document.createElement('li');
+  li.className = 'grp' + (g.collapsed ? ' collapsed' : '') + (ids.length && ids.every((id) => sel.has(id)) ? ' sel' : '') + (g.visible === false ? ' hidden' : '');
+  li.draggable = true;
+  li.innerHTML = `<button class="fold" data-t="fold" title="${g.collapsed ? 'Open group' : 'Close group'}">${svgIcon(ICONS.caret)}</button><span class="ic">${svgIcon(ICONS.folder)}</span><span class="name"></span>
+    <button class="tg vis ${g.visible === false ? 'off' : ''}" data-t="vis" title="${g.visible === false ? 'Show group' : 'Hide group'}">${g.visible === false ? SVG_EYE_OFF : SVG_EYE}</button>
+    <button class="tg lock ${g.locked ? 'locked' : ''}" data-t="lock" title="${g.locked ? 'Unlock group' : 'Lock group'}">${g.locked ? SVG_LOCK : SVG_UNLOCK}</button>`;
+  $('.name', li).textContent = `${g.name}`;
+  const gu = (props) => commit([{ op: 'group_update', id: g.id, props }]);
+  li.onclick = (e) => {
+    const t = e.target.closest('[data-t]')?.dataset.t;
+    if (t === 'fold') return gu({ collapsed: !g.collapsed });
+    if (t === 'vis') return gu({ visible: g.visible === false });
+    if (t === 'lock') { if (!g.locked) canvas.discardActiveObject(); return gu({ locked: !g.locked }); }
+    selectGroup(g.id);
+  };
+  $('.name', li).ondblclick = (e) => {
+    e.stopPropagation();
+    const inp = document.createElement('input');
+    inp.value = g.name;
+    $('.name', li).replaceWith(inp);
+    inp.focus(); inp.select();
+    inp.onblur = () => { if (inp.value.trim() && inp.value !== g.name) gu({ name: inp.value.trim() }); else renderLayers(); };
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter') inp.blur(); if (ev.key === 'Escape') { inp.value = g.name; inp.blur(); } };
+  };
+  li.ondragstart = () => { dragGroup = g.id; dragId = null; };
+  li.ondragover = (e) => { e.preventDefault(); li.classList.add('drop-above'); };
+  li.ondragleave = () => li.classList.remove('drop-above');
+  li.ondrop = (e) => {
+    e.preventDefault();
+    li.classList.remove('drop-above');
+    const top = [...doc.layers].reverse().find((l) => l.group === g.id);
+    if (dragGroup && dragGroup !== g.id && top) commit([{ op: 'group_move', id: dragGroup, above: top.id }]);
+    else if (dragId && top && dragId !== top.id) commit([{ op: 'move', id: dragId, above: top.id }, { op: 'update', id: dragId, props: { group: g.id } }]);
+    else if (dragId) update(dragId, { group: g.id });
+    dragId = dragGroup = null;
+  };
+  return li;
+}
+function selectGroup(gid) {
+  const ids = doc.layers.filter((l) => l.group === gid).map((l) => l.id);
+  const objs = canvas.getObjects().filter((o) => ids.includes(o.layerId) && o.selectable);
+  canvas.discardActiveObject();
+  if (objs.length > 1) canvas.setActiveObject(new F.ActiveSelection(objs, { canvas }));
+  else if (objs.length) canvas.setActiveObject(objs[0]);
+  canvas.requestRenderAll();
+  onSelect();
+}
+function groupSelected() {
+  const ids = selectedIds();
+  if (!ids.length) return toast('Select the layers to group first: Shift+click them in the Layers list or drag a box around them.');
+  canvas.discardActiveObject();
+  const op = { op: 'group', ids };
+  commit([op]);
+  toast('Grouped ' + ids.length + ' layer' + (ids.length > 1 ? 's' : '') + '. Double-click the group name to rename it.');
+  setTimeout(() => selectGroup(op.id), 150);
+}
+function ungroupSelected() {
+  const gids = [...new Set(selectedIds().map((id) => layerById(id)?.group).filter(Boolean))];
+  if (!gids.length) return toast('Select a group (click its folder in the Layers list) to ungroup it.');
+  commit(gids.map((id) => ({ op: 'ungroup', id })));
 }
 
 // ---------------- properties panel ----------------
@@ -345,6 +428,9 @@ const ICONS = {
   unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/>',
   centre: '<path d="M12 3v18"/><rect x="6" y="8" width="12" height="8" rx="1.5"/>',
   del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  group: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.5v5M9.5 13h5"/>',
+  folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+  caret: '<path d="M6 9l6 6 6-6"/>',
   al: '<path d="M4 3v18"/><rect x="8" y="6" width="12" height="4" rx="1"/><rect x="8" y="14" width="7" height="4" rx="1"/>',
   ac: '<path d="M12 3v18"/><rect x="6" y="6" width="12" height="4" rx="1"/><rect x="8.5" y="14" width="7" height="4" rx="1"/>',
   ar: '<path d="M20 3v18"/><rect x="4" y="6" width="12" height="4" rx="1"/><rect x="9" y="14" width="7" height="4" rx="1"/>',
@@ -412,7 +498,7 @@ function renderProps() {
       plabel('Align'),
       h('div', { class: 'btns six' }, ibtn('al', 'Left', () => alignSel('l')), ibtn('ac', 'Centre', () => alignSel('cx')), ibtn('ar', 'Right', () => alignSel('r')),
         ibtn('at', 'Top', () => alignSel('t')), ibtn('am', 'Middle', () => alignSel('cy')), ibtn('ab', 'Bottom', () => alignSel('b'))),
-      h('div', { class: 'btns', style: 'margin-top:8px' }, ibtn('del', 'Delete', deleteSelected, 'danger'))));
+      h('div', { class: 'btns', style: 'margin-top:8px' }, ibtn('group', 'Group', groupSelected), ibtn('del', 'Delete', deleteSelected, 'danger'))));
     return;
   }
   const l = ids.length === 1 ? layerById(ids[0]) : null;
@@ -450,7 +536,8 @@ function renderProps() {
   }
   if (l.type === 'shape') {
     const rows = l.shape === 'path' ? [fillEditor(l, set, 'f'),
-      row('Size', ...slider(l.strokeWidth || 8, 1, 200, 1, (v) => set({ strokeWidth: v }, 'sw'), (v) => v + 'px'))] : [fillEditor(l, set, 'f'),
+      row('Size', ...slider(l.strokeWidth || 8, 1, 200, 1, (v) => set({ strokeWidth: v }, 'sw'), (v) => v + 'px')),
+      row('Softness', ...slider(l.softness || 0, 0, 100, 0.5, (v) => set({ softness: v }, 'soft'), (v) => v + 'px'))] : [fillEditor(l, set, 'f'),
       row('Stroke', color(l.stroke || '#000000', (v) => set({ stroke: v, strokeWidth: l.strokeWidth || 2 }, 'stroke')), ...slider(l.strokeWidth || 0, 0, 60, 1, (v) => set({ strokeWidth: v, stroke: l.stroke || '#000000' }, 'sw'), (v) => v + 'px'))];
     if (l.shape !== 'path') rows.push(row('Dashed', check(!!l.dash, (v) => set({ dash: v ? [12, 8] : null }))));
     if (l.shape === 'rect') rows.push(row('Corners', ...slider(l.cornerRadius || 0, 0, Math.round(Math.min(l.width, l.height) / 2), 1, (v) => set({ cornerRadius: v }, 'cr'), (v) => v + 'px')));
@@ -534,11 +621,22 @@ function updateBrush() {
   b.width = +$('#brSize').value;
   b.color = $('#brC1').value;
   b.strokeLineCap = 'round'; b.strokeLineJoin = 'round'; b.decimate = 0.6;
+  $('#brHardV').textContent = $('#brHard').value + '%';
+  if (!b._dsSoft) {
+    // show the soft edge while painting too
+    b._dsSoft = true;
+    const base = b._setBrushStyles.bind(b);
+    b._setBrushStyles = (ctx) => { base(ctx); const s = brushSoftness(); ctx.filter = s > 0 ? `blur(${(s * canvas.getZoom() * canvas.getRetinaScaling()).toFixed(2)}px)` : 'none'; };
+    const up = b.onMouseUp.bind(b);
+    b.onMouseUp = (...a) => { const r = up(...a); canvas.contextTop.filter = 'none'; return r; };
+  }
   $('#brC2').hidden = $('#brArrow').hidden = !grad;
   $('#brSizeV').textContent = b.width + 'px';
   $('#brOpV').textContent = $('#brOp').value + '%';
 }
-['brMode', 'brC1', 'brC2', 'brSize', 'brOp'].forEach((id) => $('#' + id).addEventListener('input', updateBrush));
+const brushSoftness = () => Math.round(+$('#brSize').value * (1 - +$('#brHard').value / 100) * 0.4 * 10) / 10;
+['brMode', 'brC1', 'brC2', 'brSize', 'brOp', 'brHard'].forEach((id) => $('#' + id).addEventListener('input', updateBrush));
+$('#brTip').addEventListener('input', () => { $('#brHard').value = $('#brTip').value; updateBrush(); });
 canvas.on('path:created', ({ path }) => {
   canvas.remove(path);
   if (!doc) return;
@@ -550,7 +648,7 @@ canvas.on('path:created', ({ path }) => {
     type: 'shape', shape: 'path', name: 'Brush stroke', path: d,
     x: Math.round((path.pathOffset.x - w / 2) * 10) / 10, y: Math.round((path.pathOffset.y - hgt / 2) * 10) / 10,
     width: Math.round(w * 10) / 10, height: Math.round(hgt * 10) / 10,
-    fill: c1, stroke: null, strokeWidth: +$('#brSize').value, opacity: +$('#brOp').value / 100,
+    fill: c1, stroke: null, strokeWidth: +$('#brSize').value, opacity: +$('#brOp').value / 100, softness: brushSoftness(),
   };
   if ($('#brMode').value === 'gradient' && segs.length) {
     // blend from the first colour where the stroke starts to the second where it ends
@@ -665,8 +763,12 @@ function dialog(build) {
   const d = $('#dlg'), body = $('#dlgBody');
   body.innerHTML = '';
   build(body, () => d.close());
+  const x = h('button', { type: 'button', class: 'dlg-x', title: 'Close (Esc)', onclick: () => d.close() });
+  x.innerHTML = svgIcon('<path d="M6 6l12 12M18 6L6 18"/>');
+  body.prepend(x);
   d.showModal();
 }
+$('#dlg').addEventListener('mousedown', (e) => { if (e.target === $('#dlg')) $('#dlg').close(); }); // click outside closes
 
 function newDesignDialog() {
   dialog((b, close) => {
@@ -797,6 +899,8 @@ document.addEventListener('click', (e) => {
     case 'zoom-in': return setZoom(zoom * 1.25);
     case 'zoom-out': return setZoom(zoom / 1.25);
     case 'zoom-fit': return fitZoom();
+    case 'guides': return toggleGuides();
+    case 'delete-design': return deleteDesign();
     case 'margins': showMargins = !showMargins; b.classList.toggle('on', showMargins); return canvas.requestRenderAll();
     case 'settings': return settingsDialog();
     case 'export': return exportDialog();
@@ -806,6 +910,9 @@ document.addEventListener('click', (e) => {
     case 'gpt-reload': return gptView && gptView.reload();
     case 'gpt-tip-hide': localStorage.setItem('cdsGptTip', 'hidden'); $('#gptTip').hidden = true; return;
     case 'tool-select': return setTool('select');
+    case 'group': return groupSelected();
+    case 'ungroup': return ungroupSelected();
+    case 'delete-sel': return deleteSelected();
     case 'crop-apply': return endCrop(true);
     case 'crop-cancel': return endCrop(false);
   }
@@ -828,6 +935,8 @@ document.addEventListener('keydown', (e) => {
   if (ctrl && e.key === '0') { e.preventDefault(); fitZoom(); return; }
   if (inField) return;
   if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  if (ctrl && e.key === ';') { e.preventDefault(); return toggleGuides(); }
+  if (ctrl && e.key.toLowerCase() === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelected() : groupSelected(); }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
   if (e.key === 'Escape') { canvas.discardActiveObject(); canvas.requestRenderAll(); onSelect(); return; }
   if (tool === 'brush' && (e.key === 'Escape' || e.key === 'Enter')) return setTool('select');
@@ -849,10 +958,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('#stage').addEventListener('wheel', (e) => {
-  if (!e.ctrlKey && !e.altKey) return; // plain wheel scrolls, Shift+wheel scrolls sideways
+  if (e.shiftKey) return; // Shift + wheel scrolls sideways; the scrollbars and Space + drag also move around
   e.preventDefault();
   const r = $('#stage').getBoundingClientRect();
-  setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), { x: e.clientX - r.left, y: e.clientY - r.top });
+  const step = Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0016)); // wheel and touchpad pinch
+  setZoom(zoom * step, { x: e.clientX - r.left, y: e.clientY - r.top });
 }, { passive: false });
 
 // Hold Space (or use the middle mouse button) and drag to move around the artboard
@@ -1189,10 +1299,171 @@ function hideHome() {
 }
 // Leave the home screen by itself when Claude starts or opens a design.
 let homeDocId = null;
+// ---------------- tabs for open designs ----------------
+const TABS_KEY = 'ds.tabs';
+let tabs = [];
+try { tabs = JSON.parse(localStorage.getItem(TABS_KEY) || '[]').filter((t) => t && t.id); } catch {}
+let tabsSig = '';
+const saveTabs = () => localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+function tabsOnDoc(msg) {
+  const d = msg.doc;
+  let t = tabs.find((x) => x.id === d.id);
+  if (!t && msg.origin === 'delete') return renderTabs(d.id); // switched because a design was deleted: don't add a tab
+  if (!t) { t = { id: d.id, name: d.name }; tabs.push(t); saveTabs(); }
+  else if (t.name !== d.name) { t.name = d.name; saveTabs(); }
+  renderTabs(d.id);
+}
+function renderTabs(activeId = doc && doc.id) {
+  const sig = JSON.stringify([activeId, tabs]);
+  if (sig === tabsSig) return;
+  tabsSig = sig;
+  const bar = $('#tabs');
+  bar.innerHTML = '';
+  for (const t of tabs) {
+    const x = h('button', { class: 'tx', title: 'Close tab', onclick: (e) => { e.stopPropagation(); closeTab(t.id); } });
+    x.innerHTML = svgIcon('<path d="M6 6l12 12M18 6L6 18"/>');
+    const tab = h('div', { class: 'tab' + (t.id === activeId ? ' on' : ''), title: t.name, onclick: () => switchTo(t.id), onauxclick: (e) => { if (e.button === 1) closeTab(t.id); } },
+      h('span', { class: 'tn' }, t.name), x);
+    bar.append(tab);
+  }
+  bar.append(h('button', { class: 'tadd', title: 'New design (Ctrl+N)', onclick: () => newDesignDialog() }, '+'));
+  bar.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+async function switchTo(id) {
+  if (doc && id === doc.id) { if (homeVisible()) hideHome(); return; }
+  const r = await fetch('/api/designs/open', { method: 'POST', body: JSON.stringify({ id }) });
+  if (!r.ok) { dropTab(id); return toast('That design is gone (it may have been deleted).', true); }
+  hideHome();
+}
+function dropTab(id) { tabs = tabs.filter((t) => t.id !== id); saveTabs(); tabsSig = ''; renderTabs(); }
+function closeTab(id) {
+  const i = tabs.findIndex((t) => t.id === id);
+  if (i < 0) return;
+  tabs.splice(i, 1); saveTabs(); tabsSig = '';
+  if (doc && id === doc.id) {
+    const next = tabs[i] || tabs[i - 1];
+    if (next) switchTo(next.id); else showHome();
+  }
+  renderTabs();
+}
+async function deleteDesign() {
+  if (!doc) return;
+  const { id, name } = doc;
+  if (!confirm(`Delete "${name}"?\n\nThe design is removed from Design Studio. This cannot be undone. (Exported pictures are kept.)`)) return;
+  const i = tabs.findIndex((t) => t.id === id);
+  const next = tabs.filter((t) => t.id !== id)[Math.max(0, i - 0)] || tabs.filter((t) => t.id !== id).slice(-1)[0];
+  const r = await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id }) });
+  if (!r.ok) return toast('Could not delete this design.', true);
+  dropTab(id);
+  toast(`Deleted "${name}".`);
+  if (next) switchTo(next.id); else showHome();
+}
+
+// ---------------- rulers & guides ----------------
+let guidesOn = true;
+const guideLayer = $('#guideLayer');
+function toggleGuides() {
+  guidesOn = !guidesOn;
+  $('#guidesBtn').classList.toggle('on', guidesOn);
+  guideLayer.classList.toggle('off', !guidesOn);
+  if (!guidesOn) toast('Guides hidden. Ctrl+; shows them again.');
+}
+const setGuides = (list) => commit([{ op: 'canvas', props: { guides: list } }]);
+function drawGuides() {
+  if (!doc) return;
+  const st = $('#stage'), ab = $('#artboard');
+  guideLayer.innerHTML = '';
+  (doc.guides || []).forEach((g, i) => {
+    const el = h('div', { class: 'guide ' + g.axis, title: 'Drag to move · drag onto the ruler to remove' });
+    if (g.axis === 'x') Object.assign(el.style, { left: ab.offsetLeft + g.pos * zoom + 'px', top: '0px', height: st.scrollHeight + 'px' });
+    else Object.assign(el.style, { top: ab.offsetTop + g.pos * zoom + 'px', left: '0px', width: st.scrollWidth + 'px' });
+    el.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); dragGuide(g.axis, i, e); };
+    el.ondblclick = () => { const v = prompt(`Guide position in px (${g.axis === 'x' ? 'from the left' : 'from the top'}):`, g.pos); if (v != null && isFinite(+v)) { const list = [...doc.guides]; list[i] = { ...g, pos: +v }; setGuides(list); } };
+    guideLayer.append(el);
+  });
+}
+// a guide follows the pointer; dropped back on a ruler (or outside the canvas) it is removed
+function dragGuide(axis, index, e0) {
+  const st = $('#stage'), ab = $('#artboard');
+  const tip = h('div', { class: 'guide-tip' });
+  document.body.append(tip);
+  if (!guidesOn) toggleGuides();
+  let list = [...(doc.guides || [])];
+  if (index < 0) { list.push({ axis, pos: 0 }); index = list.length - 1; }
+  const posAt = (e) => {
+    const r = st.getBoundingClientRect();
+    const v = axis === 'x' ? (e.clientX - r.left + st.scrollLeft - ab.offsetLeft) / zoom : (e.clientY - r.top + st.scrollTop - ab.offsetTop) / zoom;
+    return e.shiftKey ? Math.round(v / 10) * 10 : Math.round(v);
+  };
+  const outside = (e) => { const r = st.getBoundingClientRect(); return e.clientX < r.left || e.clientY < r.top || e.clientX > r.right || e.clientY > r.bottom; };
+  const move = (e) => {
+    list[index] = { axis, pos: posAt(e) };
+    doc.guides = list; drawGuides();
+    guideLayer.children[index]?.classList.add('drag');
+    tip.textContent = outside(e) ? 'Release to remove' : `${axis === 'x' ? 'X' : 'Y'}: ${list[index].pos} px`;
+    Object.assign(tip.style, { left: e.clientX + 14 + 'px', top: e.clientY + 14 + 'px' });
+  };
+  const up = (e) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+    tip.remove();
+    if (outside(e)) list.splice(index, 1);
+    setGuides(list);
+    drawGuides();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  move(e0);
+}
+$('#rulerTop').addEventListener('pointerdown', (e) => { if (doc) { e.preventDefault(); dragGuide('y', -1, e); } });
+$('#rulerLeft').addEventListener('pointerdown', (e) => { if (doc) { e.preventDefault(); dragGuide('x', -1, e); } });
+function drawRulers() {
+  if (!doc) return;
+  const st = $('#stage'), ab = $('#artboard'), dpr = window.devicePixelRatio || 1;
+  for (const [id, horiz] of [['rulerTop', true], ['rulerLeft', false]]) {
+    const c = $('#' + id), w = c.clientWidth, hh = c.clientHeight;
+    if (!w || !hh) continue;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hh * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hh * dpr); }
+    const x = c.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = '#262626'; x.fillRect(0, 0, w, hh);
+    const origin = horiz ? ab.offsetLeft - st.scrollLeft : ab.offsetTop - st.scrollTop;
+    const len = horiz ? w : hh;
+    const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find((s) => s * zoom >= 60) || 5000;
+    const minor = step / (String(step).startsWith('25') ? 5 : step % 5 === 0 ? 5 : 2);
+    // the artboard's span is a little lighter
+    x.fillStyle = '#2f2f2f';
+    x.fillRect(horiz ? origin : 0, horiz ? 0 : origin, horiz ? (doc.width * zoom) : hh, horiz ? hh : (doc.height * zoom));
+    x.strokeStyle = '#6a6a6a'; x.fillStyle = '#9a9a9a'; x.font = '10px Segoe UI, sans-serif'; x.lineWidth = 1;
+    x.beginPath();
+    const from = Math.floor(-origin / zoom / minor) * minor, to = (len - origin) / zoom;
+    for (let v = from; v <= to; v += minor) {
+      const p = Math.round(origin + v * zoom) + 0.5;
+      const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
+      const t = major ? 20 : 5;
+      if (horiz) { x.moveTo(p, 20 - t); x.lineTo(p, 20); } else { x.moveTo(20 - t, p); x.lineTo(20, p); }
+      if (major) {
+        const label = String(Math.round(v));
+        if (horiz) x.fillText(label, p + 3, 9);
+        else { x.save(); x.translate(9, p + 3); x.rotate(-Math.PI / 2); x.fillText(label, 0, 0); x.restore(); }
+      }
+    }
+    x.stroke();
+  }
+}
+$('#stage').addEventListener('scroll', drawRulers, { passive: true });
+// clicking the grey area around the artboard deselects (but not when clicking a scrollbar)
+$('#stage').addEventListener('pointerdown', (e) => {
+  const st = $('#stage');
+  if (e.target !== st || e.button !== 0 || spaceDown || crop) return;
+  const r = st.getBoundingClientRect();
+  if (e.clientX - r.left >= st.clientWidth || e.clientY - r.top >= st.clientHeight) return;
+  if (canvas.getActiveObject() || panelId) { canvas.discardActiveObject(); panelId = null; canvas.requestRenderAll(); onSelect(); }
+});
+window.addEventListener('resize', () => setTimeout(drawRulers, 0));
+
 function homeOnDoc(msg) {
   if (!homeVisible()) { homeDocId = msg.doc.id; return; }
   if (homeDocId === null) { homeDocId = msg.doc.id; return; }
-  if (msg.doc.id !== homeDocId || msg.origin === 'claude') hideHome();
+  if ((msg.doc.id !== homeDocId && msg.origin !== 'delete') || msg.origin === 'claude') hideHome();
   homeDocId = msg.doc.id;
 }
 const ago = (t) => {
@@ -1239,13 +1510,20 @@ function drawRecent(openId) {
       h('div', { class: 'nm' }, d.name),
       h('div', { class: 'mt' }, `${d.width} × ${d.height} · ${ago(d.updatedAt)}`),
       d.id === openId ? h('span', { class: 'open-tag' }, 'Open') : null,
-      d.id === openId ? null : h('button', { class: 'del', title: 'Delete design', onclick: async (e) => {
-        e.stopPropagation();
-        if (!confirm(`Delete "${d.name}"? This cannot be undone.`)) return;
-        await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
-        renderHome();
-      } }, '🗑'));
+      delBtn(d));
     list.append(card);
+  }
+  function delBtn(d) {
+    const b = h('button', { class: 'del', title: 'Delete design', onclick: async (e) => {
+      e.stopPropagation();
+      if (!confirm(`Delete "${d.name}"? This cannot be undone.`)) return;
+      const r = await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
+      if (r.ok) dropTab(d.id);
+      if (!r.ok) toast('Could not delete: ' + ((await r.json().catch(() => ({}))).error || r.status), true);
+      renderHome();
+    } });
+    b.innerHTML = svgIcon(ICONS.del);
+    return b;
   }
 }
 function onThumb(id) {

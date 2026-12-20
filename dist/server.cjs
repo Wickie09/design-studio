@@ -3991,8 +3991,10 @@ var TYPE_DEFAULTS = {
     innerRadius: 0.5,
     sides: 6,
     dash: null,
-    path: null
+    path: null,
     // SVG path data for shape 'path' (brush strokes)
+    softness: 0
+    // brush strokes: blur of the edge in px (0 = hard)
   }
 };
 function normalizeLayer(layer) {
@@ -4022,8 +4024,16 @@ function indexOfLayer(doc, id) {
 var MERGE_KEYS = /* @__PURE__ */ new Set(["filters"]);
 function applyOps(doc, ops) {
   for (const op of ops) applyOp(doc, op);
+  tidyGroups(doc);
   doc.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
   return doc;
+}
+function tidyGroups(doc) {
+  if (!Array.isArray(doc.groups)) doc.groups = [];
+  const used = new Set(doc.layers.map((l) => l.group).filter(Boolean));
+  doc.groups = doc.groups.filter((g) => used.has(g.id));
+  const ids = new Set(doc.groups.map((g) => g.id));
+  for (const l of doc.layers) if (l.group && !ids.has(l.group)) l.group = null;
 }
 function applyOp(doc, op) {
   switch (op.op) {
@@ -4077,12 +4087,59 @@ function applyOp(doc, op) {
       doc.layers = next;
       return;
     }
+    case "group": {
+      const ids = (op.ids || []).filter((id) => findLayer(doc, id));
+      if (!ids.length) throw new Error("group needs ids of existing layers");
+      if (!Array.isArray(doc.groups)) doc.groups = [];
+      const g = { id: op.id && !doc.groups.some((x) => x.id === op.id) ? op.id : newId("g"), name: op.name || "Group " + (doc.groups.length + 1), collapsed: false, visible: true, locked: false };
+      doc.groups.push(g);
+      const members = doc.layers.filter((l) => ids.includes(l.id));
+      const top = Math.max(...members.map((l) => doc.layers.indexOf(l)));
+      const above = doc.layers.slice(top + 1);
+      const rest = doc.layers.slice(0, top + 1).filter((l) => !ids.includes(l.id));
+      members.forEach((l) => {
+        l.group = g.id;
+      });
+      doc.layers = [...rest, ...members, ...above];
+      op.id = g.id;
+      return;
+    }
+    case "ungroup": {
+      for (const l of doc.layers) if (l.group === op.id) l.group = null;
+      doc.groups = (doc.groups || []).filter((g) => g.id !== op.id);
+      return;
+    }
+    case "group_update": {
+      const g = (doc.groups || []).find((x) => x.id === op.id);
+      if (!g) throw new Error(`No group with id "${op.id}"`);
+      for (const k of ["name", "collapsed", "visible", "locked"]) if (op.props && op.props[k] !== void 0) g[k] = op.props[k];
+      return;
+    }
+    case "group_move": {
+      const members = doc.layers.filter((l) => l.group === op.id);
+      if (!members.length) return;
+      const rest = doc.layers.filter((l) => l.group !== op.id);
+      const first = doc.layers.indexOf(members[0]);
+      let at = rest.filter((l) => doc.layers.indexOf(l) < first).length;
+      if (op.to === "top") at = rest.length;
+      else if (op.to === "bottom") at = 0;
+      else if (op.to === "up") at = Math.min(rest.length, at + 1);
+      else if (op.to === "down") at = Math.max(0, at - 1);
+      else if (op.above || op.below) {
+        const r = rest.findIndex((l) => l.id === (op.above || op.below));
+        if (r >= 0) at = op.above ? r + 1 : r;
+      }
+      rest.splice(at, 0, ...members);
+      doc.layers = rest;
+      return;
+    }
     case "canvas": {
       const p = op.props || {};
       if (p.name != null) doc.name = String(p.name);
       if (p.width) doc.width = Math.round(p.width);
       if (p.height) doc.height = Math.round(p.height);
       if (p.background !== void 0) doc.background = normalizeBackground(p.background) || defaultBackground();
+      if (p.guides !== void 0) doc.guides = (Array.isArray(p.guides) ? p.guides : []).filter((g) => g && (g.axis === "x" || g.axis === "y") && Number.isFinite(g.pos)).map((g) => ({ axis: g.axis, pos: Math.round(g.pos * 10) / 10 }));
       return;
     }
     case "replace": {
@@ -4856,9 +4913,18 @@ var Store = class extends import_node_events2.EventEmitter {
     }).filter(Boolean).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   }
   delete(id) {
-    if (id === this.doc.id) throw new Error("Cannot delete the open design");
+    const isOpen = id === this.doc.id;
+    if (isOpen && this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
     import_node_fs6.default.rmSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), { force: true });
     import_node_fs6.default.rmSync(import_node_path5.default.join(DIRS.thumbs, `${id}.jpg`), { force: true });
+    if (isOpen) {
+      const next = this.list().find((d) => d.id !== id);
+      const doc = next && this.readDoc(next.id) || createDoc({ name: "Untitled design", preset: "portrait-4x5" });
+      this.setDoc(doc, "delete");
+    }
   }
   changed(origin) {
     this.scheduleSave();
@@ -4958,7 +5024,7 @@ function openInBrowser(url) {
 }
 var COMMON = ["name", "x", "y", "width", "height", "rotation", "opacity", "blendMode", "shadow", "visible", "locked", "flipX", "flipY"];
 var TEXT = ["text", "fontFamily", "fontSize", "fontWeight", "fontStyle", "fill", "gradient", "letterSpacing", "lineHeight", "align", "stroke", "strokeWidth", "underline"];
-var SHAPE = ["shape", "fill", "gradient", "stroke", "strokeWidth", "cornerRadius", "points", "innerRadius", "sides", "dash"];
+var SHAPE = ["shape", "fill", "gradient", "stroke", "strokeWidth", "cornerRadius", "points", "innerRadius", "sides", "dash", "path", "softness"];
 var IMAGE = ["crop", "filters", "cornerRadius", "mask"];
 function pick(args, keys) {
   const out = {};
@@ -5052,9 +5118,11 @@ var Tools = class {
     const d = this.store.doc;
     const layers = d.layers.map((l, i) => summarize(l, i));
     const head = JSON.stringify({ id: d.id, name: d.name, width: d.width, height: d.height, background: d.background });
+    const groups = d.groups && d.groups.length ? `
+Groups (layers join one via "group"): ${JSON.stringify(d.groups)}` : "";
     return text(`Design: ${head}
 Layers (index 0 = bottom, last = top):
-${layers.map((l) => JSON.stringify(l)).join("\n")}`);
+${layers.map((l) => JSON.stringify(l)).join("\n")}${groups}`);
   }
   // ---------- add layers ----------
   t_add_text(a) {
@@ -5188,6 +5256,21 @@ ${layers.map((l) => JSON.stringify(l)).join("\n")}`);
     this.apply([op]);
     const i = this.store.doc.layers.findIndex((l) => l.id === a.id);
     return text(`Moved ${a.id} to index ${i} of ${this.store.doc.layers.length - 1} (0 = bottom).`);
+  }
+  t_group_layers(a) {
+    const op = { op: "group", ids: a.ids, name: a.name };
+    this.apply([op]);
+    return text(`Grouped ${a.ids.length} layers as group ${op.id} ("${a.name || "Group"}").`);
+  }
+  t_ungroup_layers(a) {
+    this.apply([{ op: "ungroup", id: a.id }]);
+    return text(`Ungrouped ${a.id}; its layers stay where they are.`);
+  }
+  t_update_group(a) {
+    const props = { ...a.props || {} };
+    for (const k of ["name", "visible", "locked", "collapsed"]) if (a[k] !== void 0) props[k] = a[k];
+    this.apply([{ op: "group_update", id: a.id, props }]);
+    return text(`Updated group ${a.id}.`);
   }
   t_duplicate_layer(a) {
     const l = findLayer(this.store.doc, a.id);

@@ -21734,7 +21734,7 @@ var TOOLS = [
     name: "add_shape",
     description: "Add a shape: rect (cornerRadius for rounded/pill buttons), ellipse/circle, triangle, star (points, innerRadius), polygon (sides), line (width = length, strokeWidth = thickness, rotate for angle).",
     schema: {
-      shape: external_exports.enum(["rect", "ellipse", "circle", "triangle", "star", "polygon", "line"]),
+      shape: external_exports.enum(["rect", "ellipse", "circle", "triangle", "star", "polygon", "line", "path"]),
       ...box,
       color: color.optional().describe("Fill colour (for line: line colour)"),
       fill: color.optional(),
@@ -21746,6 +21746,8 @@ var TOOLS = [
       innerRadius: num.min(0.1).max(0.95).optional().describe("Star inner radius ratio"),
       sides: num.optional().describe("Polygon sides"),
       dash: external_exports.array(num).optional().describe("Dashed outline, e.g. [12, 8]"),
+      path: external_exports.string().optional().describe('For shape "path" (a brush stroke): SVG path data in design pixels, e.g. "M 100 400 Q 500 100 900 400". Give x, y, width, height of its bounding box; colour = fill/gradient, thickness = strokeWidth'),
+      softness: num.optional().describe('For shape "path": soft edge blur in px (0 = hard)'),
       at
     }
   },
@@ -21818,6 +21820,17 @@ var TOOLS = [
     name: "reorder_layer",
     description: 'Move a layer in the stack: to = "top" | "bottom" | "up" | "down" | an index (0 = bottom) | "above:<id>" | "below:<id>".',
     schema: { id: external_exports.string(), to: external_exports.union([external_exports.string(), num]) }
+  },
+  {
+    name: "group_layers",
+    description: "Put layers into a group (a folder in the Layers panel). The layers are gathered together in the stack where the top-most one was. Returns the group id.",
+    schema: { ids: external_exports.array(external_exports.string()), name: external_exports.string().optional() }
+  },
+  { name: "ungroup_layers", description: "Remove a group (id from list_layers); its layers stay.", schema: { id: external_exports.string() } },
+  {
+    name: "update_group",
+    description: 'Rename, hide/show, lock/unlock or collapse a group: {"id":"g_x","name":"Prices","visible":false}.',
+    schema: { id: external_exports.string(), name: external_exports.string().optional(), visible: external_exports.boolean().optional(), locked: external_exports.boolean().optional(), collapsed: external_exports.boolean().optional() }
   },
   { name: "duplicate_layer", description: "Copy a layer (offset by dx, dy; default 20px).", schema: { id: external_exports.string(), dx: num.optional(), dy: num.optional() } },
   { name: "list_layers", description: "List the open design and all its layers (bottom to top) with ids and properties. Call this before editing, since the user may have changed things by hand.", schema: {} },
