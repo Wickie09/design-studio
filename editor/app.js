@@ -275,7 +275,9 @@ function renderLayers() {
       const t = e.target.closest('[data-t]')?.dataset.t;
       if (t === 'vis') return update(l.id, { visible: l.visible === false });
       if (t === 'lock') { update(l.id, { locked: !l.locked }); return renderProps(); }
-      selectLayer(l.id, e.shiftKey || e.ctrlKey);
+      if (e.shiftKey && layerAnchor && layerAnchor !== l.id) return selectRange(layerAnchor, l.id, e.ctrlKey);
+      selectLayer(l.id, e.ctrlKey || e.metaKey);
+      layerAnchor = l.id;
     };
     $('.name', li).ondblclick = () => {
       const inp = document.createElement('input');
@@ -308,7 +310,27 @@ function renderLayers() {
   });
 }
 
-let dragGroup = null;
+let dragGroup = null, layerAnchor = null;
+// Shift+click: everything between the last clicked layer and this one (as listed in the panel)
+function selectRange(fromId, toId, add) {
+  const order = [...doc.layers].reverse().map((l) => l.id);
+  let a = order.indexOf(fromId), b = order.indexOf(toId);
+  if (a < 0 || b < 0) return selectLayer(toId);
+  if (a > b) [a, b] = [b, a];
+  const ids = new Set(order.slice(a, b + 1));
+  if (add) selectedIds().forEach((id) => ids.add(id));
+  selectLayers([...ids]);
+}
+function selectLayers(ids) {
+  const objs = canvas.getObjects().filter((o) => ids.includes(o.layerId) && o.selectable);
+  canvas.discardActiveObject();
+  if (objs.length > 1) canvas.setActiveObject(new F.ActiveSelection(objs, { canvas }));
+  else if (objs.length) canvas.setActiveObject(objs[0]);
+  canvas.requestRenderAll();
+  onSelect();
+  const skipped = ids.length - objs.length;
+  if (skipped > 0) toast(`${skipped} locked or hidden layer${skipped > 1 ? 's were' : ' was'} left out.`);
+}
 function groupRow(g, sel) {
   const ids = doc.layers.filter((l) => l.group === g.id).map((l) => l.id);
   const li = document.createElement('li');
@@ -586,7 +608,7 @@ function renderCanvasProps(p) {
     else if (props.gradient === null) setC({ background: { type: 'solid', color: props.fill } });
     else if (props.fill) setC({ background: { type: 'solid', color: props.fill } }, key);
   }, 'bg'), h('p', { class: 'hint' }, 'Tip: for a photo background, add an image and send it to the back.')),
-  sec('Shortcuts', h('p', { class: 'hint' }, 'Del delete · Ctrl+Z / Ctrl+Y undo/redo · Ctrl+D duplicate · arrows nudge (Shift = 10px) · Alt while dragging = no snapping · double-click text to edit · Ctrl+V pastes an image · drag image files onto the canvas.')));
+  sec('Shortcuts', h('p', { class: 'hint' }, 'Ctrl + / Ctrl − zoom · Shift+click layers to select a range · Ctrl+G group · Ctrl+Z undo · double-click text to edit · drag image files onto the canvas.'), btn('All keyboard shortcuts (F1)', shortcutsDialog)));
 }
 
 function alignSel(how) {
@@ -770,6 +792,49 @@ function dialog(build) {
 }
 $('#dlg').addEventListener('mousedown', (e) => { if (e.target === $('#dlg')) $('#dlg').close(); }); // click outside closes
 
+// Our own yes/no box (the browser's one shows the wrong app name and looks out of place)
+function confirmBox(title, message, okLabel = 'OK', danger = false) {
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    dialog((b, close) => {
+      b.append(h('h2', {}, title), h('p', { class: 'msg' }, message),
+        h('div', { class: 'actions' }, btn('Cancel', () => { fin(false); close(); }), btn(okLabel, () => { fin(true); close(); }, danger ? 'danger' : 'primary')));
+      setTimeout(() => b.querySelector('.actions button:last-child')?.focus(), 30);
+    });
+    $('#dlg').addEventListener('close', () => fin(false), { once: true });
+  });
+}
+function numberBox(title, label, value) {
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; resolve(v); } };
+    dialog((b, close) => {
+      const inp = h('input', { type: 'number', value: String(value) });
+      const ok = () => { fin(isFinite(+inp.value) ? +inp.value : null); close(); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+      b.append(h('h2', {}, title), row(label, inp), h('div', { class: 'actions' }, btn('Cancel', () => { fin(null); close(); }), btn('OK', ok, 'primary')));
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    });
+    $('#dlg').addEventListener('close', () => fin(null), { once: true });
+  });
+}
+
+const SHORTCUTS = [
+  ['Tools', [['V', 'Select / move'], ['B', 'Brush'], ['T', 'Add text'], ['R', 'Rectangle'], ['O', 'Ellipse'], ['L', 'Line'], ['[  ]', 'Brush smaller / bigger'], ['Esc', 'Deselect / leave the brush']]],
+  ['View', [['Ctrl +', 'Zoom in'], ['Ctrl −', 'Zoom out'], ['Ctrl 0', 'Fit on screen'], ['Ctrl 1', 'Actual size (100%)'], ['Mouse wheel', 'Zoom at the mouse'], ['Shift + wheel', 'Scroll sideways'], ['Space + drag', 'Move around'], ['Ctrl ;', 'Show / hide guides']]],
+  ['Layers', [['Click', 'Select a layer'], ['Shift + click', 'Select every layer from the last one you clicked to this one'], ['Ctrl + click', 'Add or remove one layer'], ['Ctrl A', 'Select all'], ['Ctrl G', 'Group'], ['Ctrl Shift G', 'Ungroup'], ['Ctrl J / Ctrl D', 'Duplicate'], ['Ctrl C / X / V', 'Copy / cut / paste layers'], ['Ctrl ]  /  Ctrl [', 'Forward / backward'], ['Ctrl Shift ]  /  [', 'To front / to back'], ['Ctrl /', 'Lock / unlock'], ['Ctrl ,', 'Hide / show'], ['Del', 'Delete'], ['Arrows', 'Nudge 1px (Shift = 10px)']]],
+  ['Design', [['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Ctrl N', 'New design'], ['Ctrl O', 'Home (open a design)'], ['Ctrl S', 'Save (it also saves by itself)'], ['Ctrl E', 'Export'], ['Ctrl Tab', 'Next tab (desktop app)'], ['Ctrl W', 'Close tab (desktop app)'], ['F1 or ?', 'This list']]],
+];
+function shortcutsDialog() {
+  dialog((b, close) => {
+    b.append(h('h2', {}, 'Keyboard shortcuts'),
+      h('div', { class: 'kbd-grid' }, SHORTCUTS.map(([t, list]) => h('div', { class: 'kbd-col' }, h('h3', {}, t),
+        list.map(([k, d]) => h('div', { class: 'kbd-row' }, h('span', { class: 'kbd' }, k), h('span', {}, d)))))),
+      h('div', { class: 'actions' }, btn('Close', close, 'primary')));
+  });
+}
+
 function newDesignDialog() {
   dialog((b, close) => {
     let preset = 'portrait-4x5';
@@ -791,7 +856,7 @@ async function openDialog() {
     for (const d of designs) {
       list.append(h('div', { class: 'd' }, h('span', {}, `${d.name}  `, h('small', { class: 'hint' }, `${d.width}×${d.height} · ${d.layers} layers · ${new Date(d.updatedAt).toLocaleString()}`)),
         d.id === open ? h('small', { class: 'hint' }, 'open') : btn('Open', async () => { await fetch('/api/designs/open', { method: 'POST', body: JSON.stringify({ id: d.id }) }); close(); }),
-        d.id === open ? null : btn('🗑', async () => { if (confirm(`Delete "${d.name}"? This cannot be undone.`)) { await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id: d.id }) }); close(); openDialog(); } })));
+        d.id === open ? null : btn('🗑', async () => { if (await confirmBox('Delete design', `Delete "${d.name}"? This cannot be undone.`, 'Delete', true)) { await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id: d.id }) }); dropTab(d.id); } openDialog(); })));
     }
     b.append(h('h2', {}, 'Open design'), list, h('div', { class: 'actions' }, btn('Close', close)));
   });
@@ -844,7 +909,7 @@ async function settingsDialog() {
       row('Watch it', check(s.watchIncoming === 'true', (x) => (v.watchIncoming = String(x))), h('span', { class: 'hint' }, 'new images saved there go to the Incoming tray')),
       row('Auto-place', check(s.autoPlaceIncoming === 'true', (x) => (v.autoPlaceIncoming = String(x))), h('span', { class: 'hint' }, 'fill the waiting ChatGPT box automatically')),
       row('Trim borders', check(s.trimIncoming === 'true', (x) => (v.trimIncoming = String(x))), h('span', { class: 'hint' }, 'crop empty edges on import')),
-      window.studioApp ? row('ChatGPT login', btn('Sign out / clear ChatGPT session', async () => { if (confirm('Sign out of ChatGPT in this app and delete its saved cookies?')) { await window.studioApp.clearChatGPT(); gptView && gptView.reload(); toast('ChatGPT session cleared'); } })) : null,
+      window.studioApp ? row('ChatGPT login', btn('Sign out / clear ChatGPT session', async () => { if (await confirmBox('Sign out of ChatGPT', 'Sign out of ChatGPT in this app and delete its saved cookies?', 'Sign out', true)) { await window.studioApp.clearChatGPT(); gptView && gptView.reload(); toast('ChatGPT session cleared'); } else settingsDialog(); })) : null,
       h('h3', { style: 'margin-top:14px' }, 'Local Stable Diffusion'),
       f('sdWebuiUrl', 'SD WebUI URL'), f('comfyUrl', 'ComfyUI URL'), f('comfyCheckpoint', 'ComfyUI checkpoint', 'e.g. sd_xl_base_1.0.safetensors'),
       h('p', { class: 'note' }, 'Free keys: ', h('a', { href: 'https://huggingface.co/settings/tokens', target: '_blank' }, 'Hugging Face'), ' · ', h('a', { href: 'https://enter.pollinations.ai', target: '_blank' }, 'Pollinations'), ' · ', h('a', { href: 'https://www.remove.bg/api', target: '_blank' }, 'remove.bg'), '. OpenAI keys: ', h('a', { href: 'https://platform.openai.com/api-keys', target: '_blank' }, 'platform.openai.com'), ' (paid).'),
@@ -933,8 +998,29 @@ document.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); ws.send(JSON.stringify({ type: e.shiftKey ? 'redo' : 'undo' })); return; }
   if (ctrl && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); ws.send(JSON.stringify({ type: 'redo' })); return; }
   if (ctrl && e.key === '0') { e.preventDefault(); fitZoom(); return; }
+  if (ctrl && (e.key === '=' || e.key === '+' || e.code === 'NumpadAdd')) { e.preventDefault(); return setZoom(zoom * 1.25); }
+  if (ctrl && (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract')) { e.preventDefault(); return setZoom(zoom / 1.25); }
+  if (ctrl && e.key === '1') { e.preventDefault(); return setZoom(1); }
+  if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); return toast('Saved. Design Studio also saves by itself as you work.'); }
+  if (ctrl && e.key.toLowerCase() === 'e') { e.preventDefault(); return exportDialog(); }
+  if (ctrl && e.key === 'Tab' && tabs.length > 1) { e.preventDefault(); const i = tabs.findIndex((t) => t.id === doc.id); return switchTo(tabs[(i + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id); }
+  if (ctrl && e.key.toLowerCase() === 'w' && window.studioApp) { e.preventDefault(); return closeTab(doc.id); }
+  if (e.key === 'F1' || (e.key === '?' && !inField)) { e.preventDefault(); return shortcutsDialog(); }
   if (inField) return;
-  if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  if (ctrl && (e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 'j')) { e.preventDefault(); duplicateSelected(); return; }
+  if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); return selectLayers(doc.layers.map((l) => l.id)); }
+  if (ctrl && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
+    e.preventDefault();
+    const up = e.code === 'BracketRight', to = e.shiftKey ? (up ? 'top' : 'bottom') : (up ? 'up' : 'down');
+    const ids = selectedIds();
+    const ordered = doc.layers.filter((l) => ids.includes(l.id)).map((l) => l.id);
+    // move in an order that keeps the selected layers in the same order as before
+    if (to === 'up' || to === 'bottom') ordered.reverse();
+    commit(ordered.map((id) => ({ op: 'move', id, to })));
+    return;
+  }
+  if (ctrl && e.key === '/') { e.preventDefault(); const ids = selectedIds(); if (!ids.length) return; const lock = !ids.every((id) => layerById(id)?.locked); canvas.discardActiveObject(); commit(ids.map((id) => ({ op: 'update', id, props: { locked: lock } }))); return toast(lock ? 'Locked. Click the padlock in Layers to unlock.' : 'Unlocked.'); }
+  if (ctrl && e.key === ',') { e.preventDefault(); const ids = selectedIds(); if (!ids.length) return; const hide = ids.some((id) => layerById(id)?.visible !== false); commit(ids.map((id) => ({ op: 'update', id, props: { visible: !hide } }))); return; }
   if (ctrl && e.key === ';') { e.preventDefault(); return toggleGuides(); }
   if (ctrl && e.key.toLowerCase() === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelected() : groupSelected(); }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
@@ -1011,9 +1097,42 @@ stage.addEventListener('drop', async (e) => {
     addImageAsset(await uploadFile(file), at.x > 0 && at.y > 0 && at.x < doc.width && at.y < doc.height ? at : null);
   } catch (err) { toast(err.message, true); }
 });
+const CLIP_TYPE = 'application/x-design-studio-layers';
+let layerClip = null; // fallback when the clipboard can't hold our data
+function copyLayers(e, cut) {
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || homeVisible() || $('#dlg').open) return;
+  const o = canvas.getActiveObject();
+  if (o && o.isEditing) return;
+  const ids = selectedIds();
+  if (!ids.length || !doc) return;
+  const layers = doc.layers.filter((l) => ids.includes(l.id)).map((l) => JSON.parse(JSON.stringify(l)));
+  const data = JSON.stringify({ from: doc.id, layers });
+  layerClip = data;
+  e.preventDefault();
+  e.clipboardData.setData(CLIP_TYPE, data);
+  e.clipboardData.setData('text/plain', layers.map((l) => l.text || l.name).join('\n'));
+  if (cut) deleteSelected();
+  toast(`${cut ? 'Cut' : 'Copied'} ${layers.length} layer${layers.length > 1 ? 's' : ''}.`);
+}
+document.addEventListener('copy', (e) => copyLayers(e, false));
+document.addEventListener('cut', (e) => copyLayers(e, true));
+function pasteLayers(data) {
+  let parsed;
+  try { parsed = JSON.parse(data); } catch { return false; }
+  if (!parsed || !Array.isArray(parsed.layers) || !doc) return false;
+  const same = parsed.from === doc.id;
+  const ops = parsed.layers.map((l) => ({ op: 'add', layer: { ...l, id: undefined, group: null, x: (l.x || 0) + (same ? 20 : 0), y: (l.y || 0) + (same ? 20 : 0) } }));
+  commit(ops);
+  setTimeout(() => selectLayers(ops.map((o) => o.layer.id)), 150);
+  return true;
+}
+
 document.addEventListener('paste', async (e) => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (homeVisible() || $('#dlg').open) return;
+  const ours = e.clipboardData?.getData(CLIP_TYPE);
   const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+  if (!item && (ours || layerClip)) { e.preventDefault(); pasteLayers(ours || layerClip); return; }
   if (!item) return;
   e.preventDefault();
   try {
@@ -1349,7 +1468,7 @@ function closeTab(id) {
 async function deleteDesign() {
   if (!doc) return;
   const { id, name } = doc;
-  if (!confirm(`Delete "${name}"?\n\nThe design is removed from Design Studio. This cannot be undone. (Exported pictures are kept.)`)) return;
+  if (!(await confirmBox('Delete design', `Delete "${name}"?\n\nIt is removed from Design Studio and cannot be undone. Pictures you exported are kept.`, 'Delete', true))) return;
   const i = tabs.findIndex((t) => t.id === id);
   const next = tabs.filter((t) => t.id !== id)[Math.max(0, i - 0)] || tabs.filter((t) => t.id !== id).slice(-1)[0];
   const r = await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id }) });
@@ -1378,7 +1497,7 @@ function drawGuides() {
     if (g.axis === 'x') Object.assign(el.style, { left: ab.offsetLeft + g.pos * zoom + 'px', top: '0px', height: st.scrollHeight + 'px' });
     else Object.assign(el.style, { top: ab.offsetTop + g.pos * zoom + 'px', left: '0px', width: st.scrollWidth + 'px' });
     el.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); dragGuide(g.axis, i, e); };
-    el.ondblclick = () => { const v = prompt(`Guide position in px (${g.axis === 'x' ? 'from the left' : 'from the top'}):`, g.pos); if (v != null && isFinite(+v)) { const list = [...doc.guides]; list[i] = { ...g, pos: +v }; setGuides(list); } };
+    el.ondblclick = async () => { const v = await numberBox('Move guide', g.axis === 'x' ? 'Px from the left' : 'Px from the top', g.pos); if (v != null) { const list = [...doc.guides]; list[i] = { ...g, pos: v }; setGuides(list); } };
     guideLayer.append(el);
   });
 }
@@ -1516,7 +1635,7 @@ function drawRecent(openId) {
   function delBtn(d) {
     const b = h('button', { class: 'del', title: 'Delete design', onclick: async (e) => {
       e.stopPropagation();
-      if (!confirm(`Delete "${d.name}"? This cannot be undone.`)) return;
+      if (!(await confirmBox('Delete design', `Delete "${d.name}"? This cannot be undone.`, 'Delete', true))) return;
       const r = await fetch('/api/designs/delete', { method: 'POST', body: JSON.stringify({ id: d.id }) });
       if (r.ok) dropTab(d.id);
       if (!r.ok) toast('Could not delete: ' + ((await r.json().catch(() => ({}))).error || r.status), true);

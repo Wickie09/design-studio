@@ -5,10 +5,18 @@
 // only the cookies a normal browser keeps. The app can type a prompt into ChatGPT's message
 // box, but YOU press Send – it never sends or runs ChatGPT on its own (OpenAI's terms do not
 // allow automated use of ChatGPT). Images you generate are captured into your design.
-const { app, BrowserWindow, session, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+
+// Show the app as "Design Studio" everywhere, but keep the data folder it already uses
+// (it holds your ChatGPT sign-in).
+{
+  const keep = app.getPath('userData');
+  app.setName('Design Studio');
+  app.setPath('userData', keep);
+}
 
 const PORT = Number(process.env.CDS_PORT || 5178);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -141,7 +149,15 @@ if (!app.requestSingleInstanceLock()) {
     win.show();
     win.focus();
   });
-  app.whenReady().then(createWindow).catch((e) => {
+  app.whenReady().then(() => {
+    // A small menu (hidden; Alt shows it). The default one grabbed Ctrl+R, Ctrl+W, Ctrl+Plus/Minus
+    // and Ctrl+0, which the editor uses for its own shortcuts.
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: 'Edit', submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }] },
+      { label: 'View', submenu: [{ role: 'toggleDevTools', accelerator: 'F12' }, { role: 'togglefullscreen', accelerator: 'F11' }] },
+    ]));
+    return createWindow();
+  }).catch((e) => {
     console.error(e);
     app.quit();
   });

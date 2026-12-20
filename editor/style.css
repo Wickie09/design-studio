@@ -263,7 +263,7 @@ button.setbtn svg { width: 16px; height: 16px; }
 #layers li.in-grp::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; border-left: 1px solid #4a4a4a; }
 #layers li { position: relative; }
 #layers li.grp.sel { background: #3d4f66; }
-.lfoot { display: flex; gap: 4px; padding: 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.lfoot { position: sticky; top: -8px; z-index: 2; background: var(--panel); display: flex; gap: 4px; padding: 8px 2px 8px; margin-top: -8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
 .lfoot button { flex: 1; gap: 5px; height: 28px; padding: 0 6px; font-size: 11px; background: #353535; border-color: #3f3f3f; }
 .lfoot button:hover { background: #444; }
 .lfoot button svg { width: 15px; height: 15px; }
@@ -296,3 +296,16 @@ button.setbtn svg { width: 16px; height: 16px; }
 .guide.y::after { top: 4px; left: 0; right: 0; height: 1px; }
 .guide:hover::after, .guide.drag::after { background: #6fe3ff; }
 .guide-tip { position: fixed; z-index: 50; pointer-events: none; background: #000d; color: #fff; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
+
+/* confirm boxes & shortcuts list */
+#dlgBody .msg { white-space: pre-line; font-size: 13px; color: #ddd; margin: 0 0 6px; max-width: 420px; line-height: 1.5; }
+#dlgBody button.danger { background: #c42b3c; border-color: #c42b3c; color: #fff; }
+#dlgBody button.danger:hover { background: #d83a4c; }
+.kbd-grid { display: grid; grid-template-columns: repeat(2, minmax(250px, 1fr)); gap: 6px 28px; max-height: 64vh; overflow: auto; }
+.kbd-col h3 { margin: 10px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+.kbd-row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; color: #ddd; }
+.kbd { flex: none; min-width: 112px; font: 600 11px/1.6 "Segoe UI", sans-serif; color: #fff; }
+#dlg:has(.kbd-grid) { width: min(760px, 94vw); max-width: none; }
+#dlg:has(.kbd-grid) #dlgBody { width: auto; }
+.kbd-grid { grid-template-columns: 1fr 1fr; }
+.kbd { min-width: 128px; }
