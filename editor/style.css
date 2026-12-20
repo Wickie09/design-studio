@@ -168,12 +168,22 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .tray .it:hover { border-color: var(--accent); }
 #gptPanel { width: 520px; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); }
 #gptPanel[hidden] { display: none; }
-.gpt-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--tab); border-bottom: 1px solid var(--line); }
-.gpt-head .spacer { flex: 1; }
+.gpt-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: var(--tab); border-bottom: 1px solid var(--line); }
+.gpt-logo { width: 30px; height: 30px; border-radius: 8px; background: #10a37f; display: grid; place-items: center; flex: none; }
+.gpt-logo svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gpt-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.gpt-title b { font-size: 13px; color: #fff; }
+.gpt-title span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpt-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 30px; }
+.gpt-btn svg, .gpt-head .ico svg, .gpt-tip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 #gptHost { flex: 1; }
 #gptHost webview { width: 100%; height: 100%; }
-.gpt-tip { font-size: 12px; color: #ffd98a; background: #3a2f12; border-bottom: 1px solid #5c4a1a; padding: 6px 8px; line-height: 1.35; }
-.gpt-tip button { height: 18px; padding: 0 5px; font-size: 11px; float: right; }
+.gpt-tip { display: flex; align-items: flex-start; gap: 10px; font-size: 12px; color: #cfe3ff; background: #16273f; border-bottom: 1px solid #23406a; padding: 9px 8px 9px 12px; line-height: 1.45; }
+.gpt-tip > svg { color: #6fb1ff; margin-top: 1px; }
+.gpt-tip b { color: #fff; }
+.gpt-tip div { flex: 1; }
+.gpt-tip[hidden] { display: none; }
+.gpt-tip button.ico { width: 22px; height: 22px; margin-top: -2px; }
 
 /* ---------- home screen ---------- */
 #home { position: fixed; inset: 0; z-index: 40; display: flex; background: var(--app); }

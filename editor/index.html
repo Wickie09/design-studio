@@ -94,14 +94,17 @@
   <aside id="right"><div class="ptab"><span>Properties</span></div><div id="props"></div></aside>
   <aside id="gptPanel" hidden>
     <div class="gpt-head">
-      <b>ChatGPT</b><span class="hint">your account · you press Send</span>
-      <span class="spacer"></span>
-      <button data-act="gpt-browser" class="primary" title="Use ChatGPT in your normal browser (Google sign-in works there)">Open in my browser</button>
-      <button data-act="gpt-capture" title="Grab the latest image from this chat">Capture image</button>
-      <button data-act="gpt-reload" title="Reload">⟳</button>
-      <button data-act="chatgpt" title="Hide panel">✕</button>
+      <span class="gpt-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>
+      <div class="gpt-title"><b>ChatGPT</b><span>You press Send · pictures land in your design</span></div>
+      <button data-act="gpt-capture" class="gpt-btn" title="Put the latest picture from this chat into your design"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Capture image</span></button>
+      <button data-act="gpt-reload" class="ico" title="Reload ChatGPT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+      <button data-act="chatgpt" class="ico" title="Hide panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <div class="gpt-tip" id="gptTip">Signed in to ChatGPT with <b>Google</b>? Google blocks that inside apps. Click <b>Open in my browser</b>: it works there, and the pictures still come back into your design. <button data-act="gpt-tip-hide" title="Hide">✕</button></div>
+    <div class="gpt-tip" id="gptTip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      <div><b>Sign in with your email.</b> Type your email address and click <b>Continue</b>, then enter your password or the code ChatGPT emails you. The Google, Apple and Microsoft buttons don't work inside apps.</div>
+      <button data-act="gpt-tip-hide" class="ico" title="Hide this tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <div id="gptHost"></div>
   </aside>
 </main>

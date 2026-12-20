@@ -1036,7 +1036,7 @@ document.addEventListener('click', (e) => {
     case 'gpt-browser': return browserRoute();
     case 'gpt-capture': return captureLatest();
     case 'gpt-reload': return gptView && gptView.reload();
-    case 'gpt-tip-hide': localStorage.setItem('cdsGptTip', 'hidden'); $('#gptTip').hidden = true; return;
+    case 'gpt-tip-hide': localStorage.setItem('cdsGptTip2', 'hidden'); $('#gptTip').hidden = true; return;
     case 'tool-select': return setTool('select');
     case 'group': return groupSelected();
     case 'ungroup': return ungroupSelected();
@@ -1231,7 +1231,7 @@ function renderRequests() {
       h('div', { class: 'p', title: l.placeholder.prompt }, l.placeholder.prompt),
       h('div', { class: 'btns' },
         IS_APP ? btn('Put in ChatGPT', () => sendPromptToPanel(l.placeholder.prompt), 'primary') : btn('Copy & open ChatGPT', () => copyAndOpen(l.placeholder.prompt), 'primary'),
-        IS_APP ? btn('Open in my browser', () => browserRoute()) : btn('Copy', () => navigator.clipboard.writeText(l.placeholder.prompt).then(() => toast('Prompt copied')))),
+        btn('Copy', () => navigator.clipboard.writeText(l.placeholder.prompt).then(() => toast('Prompt copied')))),
       h('div', { class: 'btns', style: 'margin-top:4px' },
         btn('Choose file…', () => pickRaw((file) => sendToPlaceholder(file, 'upload', l.id))),
         btn('Cancel', () => commit([{ op: 'delete', id: l.id }])))));
@@ -1459,7 +1459,7 @@ async function captureLatest() {
   grabFromPanel(src);
 }
 
-if (localStorage.getItem('cdsGptTip') === 'hidden') $('#gptTip').hidden = true;
+if (localStorage.getItem('cdsGptTip2') === 'hidden') $('#gptTip').hidden = true;
 if (IS_APP) {
   window.studioApp.onCaptured?.((info) => toast(info.ok ? 'Image captured from ChatGPT' + (info.placed ? ' and placed' : ' – it is in Incoming') : 'Capture failed: ' + info.error, !info.ok, 5000));
 } else {
