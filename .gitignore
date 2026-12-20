@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+settings.json
+*.log
+.DS_Store
+Thumbs.db
+examples/e2e-snapshot.png
+release/

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">◆ Design Studio</div>
+  <div class="group">
+    <button data-act="new" title="New design">New</button>
+    <button data-act="open" title="Open a saved design">Open</button>
+    <button data-act="dup-design" title="Make a copy of this design">Duplicate</button>
+  </div>
+  <div class="group tools">
+    <button data-add="text" title="Add text (T)">T Text</button>
+    <button data-add="rect" title="Rectangle (R)">▭</button>
+    <button data-add="ellipse" title="Circle / ellipse (O)">◯</button>
+    <button data-add="triangle" title="Triangle">△</button>
+    <button data-add="star" title="Star">☆</button>
+    <button data-add="polygon" title="Polygon">⬡</button>
+    <button data-add="line" title="Line (L)">╱</button>
+    <button data-act="upload" title="Upload an image (or drag & drop / paste)">🖼 Image</button>
+    <button data-act="ai" class="accent" title="Generate an image with AI">✦ AI image</button>
+    <button data-act="chatgpt" id="gptBtn" title="Make images in your own ChatGPT account">💬 ChatGPT</button>
+  </div>
+  <div class="group">
+    <button data-act="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button data-act="redo" title="Redo (Ctrl+Y)">↷</button>
+  </div>
+  <div class="group">
+    <button data-act="zoom-out" title="Zoom out">−</button>
+    <button data-act="zoom-fit" id="zoomLabel" title="Fit to screen (Ctrl+0)">100%</button>
+    <button data-act="zoom-in" title="Zoom in">+</button>
+    <button data-act="margins" id="marginsBtn" title="Show safe margins">Margins</button>
+  </div>
+  <div class="spacer"></div>
+  <span id="status" class="status">connecting…</span>
+  <button data-act="settings" title="AI providers and keys">⚙ Settings</button>
+  <button data-act="export" class="primary">Export</button>
+</header>
+<main>
+  <aside id="left">
+    <h3>Layers</h3>
+    <ul id="layers"></ul>
+    <p class="hint">Drag to reorder · double-click to rename</p>
+    <div id="requests"></div>
+    <div id="incoming"></div>
+  </aside>
+  <section id="stage">
+    <div id="artboard"><canvas id="c"></canvas></div>
+    <div id="cropbar" hidden>Crop: drag/resize the box · <button data-act="crop-apply" class="primary">Apply</button> <button data-act="crop-cancel">Cancel</button></div>
+  </section>
+  <aside id="right"><div id="props"></div></aside>
+  <aside id="gptPanel" hidden>
+    <div class="gpt-head">
+      <b>ChatGPT</b><span class="hint">your account · you press Send</span>
+      <span class="spacer"></span>
+      <button data-act="gpt-capture" title="Grab the latest image from this chat">Capture image</button>
+      <button data-act="gpt-reload" title="Reload">⟳</button>
+      <button data-act="chatgpt" title="Hide panel">✕</button>
+    </div>
+    <div class="gpt-tip" id="gptTip">Google blocks its sign-in inside apps. Use <b>Continue with email</b> or <b>phone</b> here, or use the browser route: <b>Copy &amp; open ChatGPT</b>, then save the image to Downloads. <button data-act="gpt-tip-hide" title="Hide">✕</button></div>
+    <div id="gptHost"></div>
+  </aside>
+</main>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<datalist id="fontList"></datalist>
+<dialog id="dlg"><form method="dialog" id="dlgBody"></form></dialog>
+<div id="toast"></div>
+<script src="/vendor/fabric.min.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

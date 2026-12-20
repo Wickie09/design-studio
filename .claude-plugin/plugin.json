@@ -1,0 +1,14 @@
+{
+  "name": "design-studio",
+  "version": "0.1.0",
+  "description": "A live poster & social-graphic editor Claude can drive: layers, text, shapes, images, AI image generation (free or paid providers) and PNG/JPG export. You can open the same design in your browser and edit it by hand.",
+  "author": { "name": "Claude Design Studio contributors" },
+  "license": "MIT",
+  "keywords": ["design", "poster", "flyer", "canvas", "image-generation", "mcp"],
+  "mcpServers": {
+    "design-studio": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/mcp.cjs"]
+    }
+  }
+}

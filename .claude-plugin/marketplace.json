@@ -1,0 +1,11 @@
+{
+  "name": "claude-design-studio",
+  "owner": { "name": "Design Studio contributors" },
+  "plugins": [
+    {
+      "name": "design-studio",
+      "source": "./",
+      "description": "Live poster editor + AI image generation that Claude can drive over MCP."
+    }
+  ]
+}
