@@ -1,7 +1,7 @@
 // Web replacement for src/server/config.ts: settings are kept in this browser's local storage.
 // (Set before the tool code loads: its messages mention the editor address.)
 (globalThis as any).DS_EDITOR_URL = location.href.split('#')[0];
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 export const PORT = 0;
 export const HOST = 'web';
 export const DATA_DIR = 'this browser';

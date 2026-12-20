@@ -40,6 +40,11 @@ select { appearance: none; padding-right: 22px; background: var(--field) url("da
 input[type=color] { padding: 2px; height: 24px; width: 32px; flex: none; cursor: pointer; background: var(--field); }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.colorpick { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+input.hex { width: 74px; height: 24px; flex: none; padding: 0 6px; font: 12px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: .02em; text-transform: uppercase; background: var(--field); }
+input.hex.bad { border-color: #e5484d; box-shadow: 0 0 0 1px #e5484d inset; }
+input.hex[hidden] { display: none; }
+#brushbar input.hex { width: 70px; }
 input[type=checkbox] { width: 14px; height: 14px; min-height: 0; accent-color: var(--accent); cursor: pointer; }
 textarea { resize: vertical; min-height: 54px; }
 

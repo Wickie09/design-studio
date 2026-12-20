@@ -426,7 +426,27 @@ function color(value, onInput) {
   const i = h('input', { type: 'color' });
   i.value = toHex(value);
   i.oninput = () => onInput(i.value);
-  return i;
+  return h('span', { class: 'colorpick' }, i, hexBox(i));
+}
+// A small box next to a colour picker that shows its code (#FF8A4C) and takes a typed or pasted one.
+function hexBox(picker) {
+  const t = h('input', { type: 'text', class: 'hex', spellcheck: 'false', maxlength: '24', title: 'Colour code: type or paste one like #FF8A4C, then press Enter' });
+  const show = () => { t.value = picker.value.toUpperCase(); };
+  const apply = () => {
+    let v = t.value.trim();
+    if (/^#?[0-9a-f]{3}$/i.test(v)) v = '#' + v.replace('#', '').split('').map((c) => c + c).join('');
+    else if (/^#?[0-9a-f]{6}$/i.test(v)) v = '#' + v.replace('#', '');
+    else if (v && CSS.supports('color', v)) v = toHex(v);
+    else { t.classList.add('bad'); setTimeout(() => t.classList.remove('bad'), 700); return show(); }
+    if (v.toLowerCase() !== picker.value.toLowerCase()) { picker.value = v.toLowerCase(); picker.dispatchEvent(new Event('input', { bubbles: true })); }
+    show();
+  };
+  picker.addEventListener('input', show);
+  t.addEventListener('change', apply);
+  t.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') t.blur(); if (e.key === 'Escape') { show(); t.blur(); } });
+  t.addEventListener('focus', () => t.select());
+  show();
+  return t;
 }
 function text(value, onchange, attrs = {}) {
   const i = h('input', { type: 'text', ...attrs });
@@ -500,7 +520,7 @@ function fillEditor(cur, set, key) {
     renderProps();
   })));
   if (!g) {
-    wrap.append(row('', color(cur.fill || '#000000', (v) => set({ fill: v }, key + 'fill')), text(cur.fill, (v) => set({ fill: v }))));
+    wrap.append(row('', color(cur.fill || '#000000', (v) => set({ fill: v }, key + 'fill'))));
   } else {
     const sw = h('div', { class: 'swatch' }); sw.style.background = cssGradient(g); wrap.append(sw);
     g.stops.forEach((s, i) => {
@@ -593,7 +613,7 @@ function renderProps() {
   const ss = (k) => (v) => set({ shadow: { ...(l.shadow || {}), [k]: v } }, 'sh' + k);
   p.append(sec('Shadow',
     row('Drop shadow', check(!!sh, (v) => { set({ shadow: v ? { color: 'rgba(0,0,0,0.45)', blur: 24, offsetX: 0, offsetY: 10 } : null }); renderProps(); })),
-    sh ? [row('Colour', color(sh.color || '#000000', (v) => ss('color')(hexA(v, 0.5))), text(sh.color, ss('color'))),
+    sh ? [row('Colour', color(sh.color || '#000000', (v) => ss('color')(hexA(v, 0.5)))),
       row('Blur', ...slider(sh.blur ?? 20, 0, 120, 1, ss('blur'))), row('Offset X', ...slider(sh.offsetX ?? 0, -80, 80, 1, ss('offsetX'))), row('Offset Y', ...slider(sh.offsetY ?? 8, -80, 80, 1, ss('offsetY')))] : null));
 }
 let lockRatio = true;
@@ -662,11 +682,12 @@ function updateBrush() {
     const up = b.onMouseUp.bind(b);
     b.onMouseUp = (...a) => { const r = up(...a); canvas.contextTop.filter = 'none'; return r; };
   }
-  $('#brC2').hidden = $('#brArrow').hidden = !grad;
+  $('#brC2').hidden = $('#brArrow').hidden = $('#brC2').nextElementSibling.hidden = !grad;
   $('#brSizeV').textContent = b.width + 'px';
   $('#brOpV').textContent = $('#brOp').value + '%';
 }
 const brushSoftness = () => Math.round(+$('#brSize').value * (1 - +$('#brHard').value / 100) * 0.4 * 10) / 10;
+['brC1', 'brC2'].forEach((id) => $('#' + id).after(hexBox($('#' + id))));
 ['brMode', 'brC1', 'brC2', 'brSize', 'brOp', 'brHard'].forEach((id) => $('#' + id).addEventListener('input', updateBrush));
 $('#brTip').addEventListener('input', () => { $('#brHard').value = $('#brTip').value; updateBrush(); });
 canvas.on('path:created', ({ path }) => {

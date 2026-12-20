@@ -1055,7 +1055,7 @@ var Buffer = { from(x, enc) {
 
   // src/web/config.ts
   globalThis.DS_EDITOR_URL = location.href.split("#")[0];
-  var VERSION = "0.3.0";
+  var VERSION = "0.3.1";
   var PORT = 0;
   var HOST = "web";
   var DATA_DIR = "this browser";
