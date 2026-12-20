@@ -100,6 +100,12 @@ The desktop app needs Electron (installed by `npm install`, about 100 MB). The b
 
 ## What's in it
 
+**App**
+- Opens fast with a start screen, then a **home screen** with your recent designs (with previews), quick sizes and search
+- Dark, pro-tool look: tool strip on the left, Layers and Properties panels, icon buttons and thin sliders
+- **Select** (V) and **Brush** (B) tools: paint freehand strokes in a colour or a two-colour gradient; each stroke is its own layer
+- Scroll around the artboard when zoomed in, or hold Space and drag
+
 **Editor (browser)**
 - Artboard presets: 1080×1350, 1080×1080, 1080×1920, 1920×1080, Facebook cover, YouTube thumbnail, A4/A3 print, or any size
 - Layers panel: drag to reorder, show/hide, lock, double-click to rename, Shift/Ctrl-click to multi-select

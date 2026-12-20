@@ -153,6 +153,7 @@ async function createObject(layer) {
     case 'shape:line': obj = new F.Line([0, 0, 100, 0]); break;
     case 'shape:star':
     case 'shape:polygon': obj = new F.Polygon([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }]); break;
+    case 'shape:path': obj = new F.Path(layer.path || 'M 0 0 L 1 1'); obj._dsPath = layer.path; break;
     default: throw new Error('Unknown layer kind ' + kindOf(layer));
   }
   obj.layerId = layer.id;
@@ -241,6 +242,16 @@ async function applyLayer(obj, layer, opts) {
         obj.set({ x1: -w / 2, y1: 0, x2: w / 2, y2: 0, stroke: layer.stroke || layer.fill || '#000', strokeWidth: sw, strokeLineCap: 'round', strokeDashArray: layer.dash || null, scaleX: 1, scaleY: 1 });
         // Line keeps its own geometry; normalise to our centre-origin model
         obj.setCoords();
+      } else if (obj.layerKind === 'shape:path') {
+        // Brush stroke: the colour (or gradient) paints the line itself
+        if (obj._dsPath !== layer.path) { obj._setPath(layer.path || 'M 0 0 L 1 1'); obj._dsPath = layer.path; }
+        sx = w / Math.max(1, obj.width); sy = h / Math.max(1, obj.height);
+        obj.set({
+          fill: null, strokeDashArray: layer.dash || null, strokeLineCap: 'round', strokeLineJoin: 'round',
+          strokeWidth: Math.max(0.5, layer.strokeWidth || 8),
+          stroke: layer.gradient ? makeGradient(layer.gradient, Math.max(1, obj.width), Math.max(1, obj.height)) : layer.fill || layer.stroke || '#000',
+          scaleX: sx, scaleY: sy,
+        });
       } else {
         const key = `${obj.layerKind}|${layer.points}|${layer.innerRadius}|${layer.sides}`;
         if (obj._dsPolyKey !== key) {
@@ -255,7 +266,7 @@ async function applyLayer(obj, layer, opts) {
         sx = w / obj.width; sy = h / obj.height;
         obj.set({ scaleX: sx, scaleY: sy });
       }
-      if (obj.layerKind !== 'shape:line') {
+      if (obj.layerKind !== 'shape:line' && obj.layerKind !== 'shape:path') {
         obj.set({ fill: layer.gradient ? makeGradient(layer.gradient, obj.width, obj.height) : layer.fill || 'transparent' });
       }
     }

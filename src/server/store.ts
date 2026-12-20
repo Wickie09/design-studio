@@ -124,6 +124,7 @@ export class Store extends EventEmitter {
   delete(id: string) {
     if (id === this.doc.id) throw new Error('Cannot delete the open design');
     fs.rmSync(path.join(DIRS.designs, `${id}.json`), { force: true });
+    fs.rmSync(path.join(DIRS.thumbs, `${id}.jpg`), { force: true });
   }
 
   private changed(origin: string) {

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 // dist/server.cjs -> project root is one level up
 export const ROOT = path.resolve(__dirname, '..');
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const PORT = Number(process.env.CDS_PORT || 5178);
 export const HOST = '127.0.0.1';
 
@@ -13,6 +13,7 @@ export const DIRS = {
   designs: path.join(DATA_DIR, 'designs'),
   assets: path.join(DATA_DIR, 'assets'),
   exports: path.join(DATA_DIR, 'exports'),
+  thumbs: path.join(DATA_DIR, 'thumbs'),
 };
 for (const d of [DATA_DIR, ...Object.values(DIRS)]) fs.mkdirSync(d, { recursive: true });
 

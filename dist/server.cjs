@@ -3896,7 +3896,7 @@ var BLEND_MODES = [
   "color",
   "luminosity"
 ];
-var SHAPES = ["rect", "ellipse", "triangle", "star", "polygon", "line"];
+var SHAPES = ["rect", "ellipse", "triangle", "star", "polygon", "line", "path"];
 function newId(prefix = "l") {
   const rnd = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${Date.now().toString(36).slice(-4)}${rnd}`;
@@ -3990,7 +3990,9 @@ var TYPE_DEFAULTS = {
     points: 5,
     innerRadius: 0.5,
     sides: 6,
-    dash: null
+    dash: null,
+    path: null
+    // SVG path data for shape 'path' (brush strokes)
   }
 };
 function normalizeLayer(layer) {
@@ -4119,14 +4121,15 @@ var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
 var ROOT = import_node_path.default.resolve(__dirname, "..");
-var VERSION = "0.1.1";
+var VERSION = "0.2.0";
 var PORT = Number(process.env.CDS_PORT || 5178);
 var HOST = "127.0.0.1";
 var DATA_DIR = import_node_path.default.resolve(process.env.CDS_HOME || import_node_path.default.join(import_node_os.default.homedir(), "Documents", "Design Studio"));
 var DIRS = {
   designs: import_node_path.default.join(DATA_DIR, "designs"),
   assets: import_node_path.default.join(DATA_DIR, "assets"),
-  exports: import_node_path.default.join(DATA_DIR, "exports")
+  exports: import_node_path.default.join(DATA_DIR, "exports"),
+  thumbs: import_node_path.default.join(DATA_DIR, "thumbs")
 };
 for (const d of [DATA_DIR, ...Object.values(DIRS)]) import_node_fs.default.mkdirSync(d, { recursive: true });
 function loadEnvFile(file) {
@@ -4855,6 +4858,7 @@ var Store = class extends import_node_events2.EventEmitter {
   delete(id) {
     if (id === this.doc.id) throw new Error("Cannot delete the open design");
     import_node_fs6.default.rmSync(import_node_path5.default.join(DIRS.designs, `${id}.json`), { force: true });
+    import_node_fs6.default.rmSync(import_node_path5.default.join(DIRS.thumbs, `${id}.jpg`), { force: true });
   }
   changed(origin) {
     this.scheduleSave();
@@ -5406,6 +5410,7 @@ var STATIC_ROOTS = {
   "/shared/": import_node_path8.default.join(ROOT, "shared"),
   "/assets/": DIRS.assets,
   "/exports/": DIRS.exports,
+  "/thumbs/": DIRS.thumbs,
   "/": import_node_path8.default.join(ROOT, "editor")
 };
 async function alreadyRunning() {
@@ -5545,7 +5550,15 @@ async function main() {
         else incoming.clear();
         return sendJson(res, 200, { ok: true });
       }
-      if (p === "/api/designs" && req.method === "GET") return sendJson(res, 200, { open: store.doc.id, designs: store.list() });
+      if (p === "/api/designs" && req.method === "GET") {
+        const designs = store.list().map((d) => {
+          const f = import_node_path8.default.join(DIRS.thumbs, `${d.id}.jpg`);
+          const t = import_node_fs9.default.existsSync(f) ? import_node_fs9.default.statSync(f).mtimeMs : 0;
+          if (!t || t < Date.parse(d.updatedAt || "") - 1e3) queueThumb(d.id);
+          return { ...d, thumb: t ? `/thumbs/${d.id}.jpg?v=${Math.round(t)}` : null };
+        });
+        return sendJson(res, 200, { open: store.doc.id, designs });
+      }
       if (p === "/api/designs/open" && req.method === "POST") {
         const { id } = JSON.parse((await readBody(req)).toString("utf8"));
         store.open(id, "editor");
@@ -5580,6 +5593,40 @@ async function main() {
   const wss = new import_websocket_server.default({ server, path: "/ws", maxPayload: 50 * 1024 * 1024 });
   const clients = /* @__PURE__ */ new Map();
   const docMessage = (origin) => JSON.stringify({ type: "doc", doc: store.doc, origin, canUndo: store.canUndo, canRedo: store.canRedo });
+  const thumbQueue = /* @__PURE__ */ new Set();
+  let thumbBusy = false;
+  const thumbTimers = /* @__PURE__ */ new Map();
+  async function drainThumbs() {
+    if (thumbBusy) return;
+    thumbBusy = true;
+    try {
+      for (const id of [...thumbQueue]) {
+        thumbQueue.delete(id);
+        try {
+          const file = import_node_path8.default.join(DIRS.designs, `${id}.json`);
+          const d = id === store.doc.id ? store.doc : import_node_fs9.default.existsSync(file) ? JSON.parse(import_node_fs9.default.readFileSync(file, "utf8")) : null;
+          if (!d) continue;
+          const scale = Math.min(1, 360 / Math.max(d.width, d.height));
+          const r = await renderer.call("renderDoc", d, { scale, format: "jpeg", quality: 0.8 });
+          import_node_fs9.default.writeFileSync(import_node_path8.default.join(DIRS.thumbs, `${id}.jpg`), Buffer.from(r.dataUrl.split(",")[1], "base64"));
+          broadcast({ type: "thumb", id });
+        } catch {
+        }
+      }
+    } finally {
+      thumbBusy = false;
+      if (thumbQueue.size) drainThumbs();
+    }
+  }
+  function queueThumb(id, delay = 0) {
+    clearTimeout(thumbTimers.get(id));
+    thumbTimers.set(id, setTimeout(() => {
+      thumbTimers.delete(id);
+      thumbQueue.add(id);
+      drainThumbs();
+    }, delay));
+  }
+  store.on("doc", () => queueThumb(store.doc.id, 4e3));
   store.on("doc", (_doc, origin) => {
     const msg = docMessage(origin);
     for (const ws of clients.keys()) if (ws.readyState === import_websocket.default.OPEN) ws.send(msg);

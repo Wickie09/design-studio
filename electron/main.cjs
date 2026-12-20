@@ -66,11 +66,31 @@ function setupChatgptSession() {
   return ses;
 }
 
+// A small start screen shows at once while the studio server and editor load.
+function showSplash() {
+  const splash = new BrowserWindow({
+    width: 780, height: 440, frame: false, transparent: true, resizable: false, movable: true, skipTaskbar: false, alwaysOnTop: true,
+    show: false, center: true, title: 'Design Studio', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  splash.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion() } });
+  const shown = new Promise((r) => splash.once('ready-to-show', () => { splash.show(); r(); }));
+  const status = (t) => { if (!splash.isDestroyed()) splash.webContents.executeJavaScript(`setStatus(${JSON.stringify(t)})`).catch(() => {}); };
+  return { splash, shown, status };
+}
+
 async function createWindow() {
+  const started = Date.now();
+  const { splash, shown, status } = showSplash();
+  await Promise.race([shown, new Promise((r) => setTimeout(r, 1500))]);
+  status('Starting the design engine…');
+  await new Promise((r) => setTimeout(r, 30)); // let the splash paint before the server loads
   await ensureServer();
+  status('Opening your workspace…');
   setupChatgptSession();
   win = new BrowserWindow({
-    width: 1600, height: 960, minWidth: 1100, minHeight: 700, title: 'Design Studio', icon: path.join(__dirname, '..', 'build', 'icon.png'), backgroundColor: '#17181c', autoHideMenuBar: true,
+    show: false,
+    width: 1600, height: 960, minWidth: 1100, minHeight: 700, title: 'Design Studio', icon: path.join(__dirname, '..', 'build', 'icon.png'), backgroundColor: '#1e1e1e', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, webviewTag: true },
   });
   // The editor may only embed chatgpt.com, with no Node access and our saved profile.
@@ -83,6 +103,14 @@ async function createWindow() {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(BASE) && !url.startsWith(`http://localhost:${PORT}`)) { e.preventDefault(); shell.openExternal(url); } });
+  win.once('ready-to-show', () => {
+    // keep the start screen up for at least a moment so it doesn't flicker
+    setTimeout(() => {
+      win.maximize();
+      win.show();
+      if (!splash.isDestroyed()) splash.destroy();
+    }, Math.max(0, 1200 - (Date.now() - started)));
+  });
   await win.loadURL(`${BASE}/?app=1`);
 }
 
@@ -103,8 +131,19 @@ ipcMain.handle('clear-chatgpt', async () => {
   return true;
 });
 
-app.whenReady().then(createWindow).catch((e) => {
-  console.error(e);
+// One window only: opening the app again brings the running one to the front.
+if (!app.requestSingleInstanceLock()) {
   app.quit();
-});
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+  app.whenReady().then(createWindow).catch((e) => {
+    console.error(e);
+    app.quit();
+  });
+}
 app.on('window-all-closed', () => app.quit());

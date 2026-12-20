@@ -27,7 +27,7 @@ export const BLEND_MODES = [
   'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
 ];
 
-export const SHAPES = ['rect', 'ellipse', 'triangle', 'star', 'polygon', 'line'];
+export const SHAPES = ['rect', 'ellipse', 'triangle', 'star', 'polygon', 'line', 'path'];
 
 export function newId(prefix = 'l') {
   const rnd = Math.random().toString(36).slice(2, 8);
@@ -130,6 +130,7 @@ const TYPE_DEFAULTS = {
     innerRadius: 0.5,
     sides: 6,
     dash: null,
+    path: null, // SVG path data for shape 'path' (brush strokes)
   },
 };
 

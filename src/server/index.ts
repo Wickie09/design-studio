@@ -22,6 +22,7 @@ const STATIC_ROOTS: Record<string, string> = {
   '/shared/': path.join(ROOT, 'shared'),
   '/assets/': DIRS.assets,
   '/exports/': DIRS.exports,
+  '/thumbs/': DIRS.thumbs,
   '/': path.join(ROOT, 'editor'),
 };
 
@@ -161,7 +162,15 @@ async function main() {
         if (u) incoming.remove(u); else incoming.clear();
         return sendJson(res, 200, { ok: true });
       }
-      if (p === '/api/designs' && req.method === 'GET') return sendJson(res, 200, { open: store.doc.id, designs: store.list() });
+      if (p === '/api/designs' && req.method === 'GET') {
+        const designs = store.list().map((d: any) => {
+          const f = path.join(DIRS.thumbs, `${d.id}.jpg`);
+          const t = fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0;
+          if (!t || t < Date.parse(d.updatedAt || '') - 1000) queueThumb(d.id);
+          return { ...d, thumb: t ? `/thumbs/${d.id}.jpg?v=${Math.round(t)}` : null };
+        });
+        return sendJson(res, 200, { open: store.doc.id, designs });
+      }
       if (p === '/api/designs/open' && req.method === 'POST') {
         const { id } = JSON.parse((await readBody(req)).toString('utf8'));
         store.open(id, 'editor');
@@ -198,6 +207,37 @@ async function main() {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 50 * 1024 * 1024 });
   const clients = new Map<WebSocket, string>();
   const docMessage = (origin: string) => JSON.stringify({ type: 'doc', doc: store.doc, origin, canUndo: store.canUndo, canRedo: store.canRedo });
+
+  // ---------- thumbnails for the home screen (rendered in the background) ----------
+  const thumbQueue = new Set<string>();
+  let thumbBusy = false;
+  const thumbTimers = new Map<string, NodeJS.Timeout>();
+  async function drainThumbs() {
+    if (thumbBusy) return;
+    thumbBusy = true;
+    try {
+      for (const id of [...thumbQueue]) {
+        thumbQueue.delete(id);
+        try {
+          const file = path.join(DIRS.designs, `${id}.json`);
+          const d = id === store.doc.id ? store.doc : fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+          if (!d) continue;
+          const scale = Math.min(1, 360 / Math.max(d.width, d.height));
+          const r = await renderer.call<{ dataUrl: string }>('renderDoc', d, { scale, format: 'jpeg', quality: 0.8 });
+          fs.writeFileSync(path.join(DIRS.thumbs, `${id}.jpg`), Buffer.from(r.dataUrl.split(',')[1], 'base64'));
+          broadcast({ type: 'thumb', id });
+        } catch { /* skip this one */ }
+      }
+    } finally {
+      thumbBusy = false;
+      if (thumbQueue.size) drainThumbs();
+    }
+  }
+  function queueThumb(id: string, delay = 0) {
+    clearTimeout(thumbTimers.get(id));
+    thumbTimers.set(id, setTimeout(() => { thumbTimers.delete(id); thumbQueue.add(id); drainThumbs(); }, delay));
+  }
+  store.on('doc', () => queueThumb(store.doc.id, 4000));
 
   store.on('doc', (_doc, origin: string) => {
     const msg = docMessage(origin);
