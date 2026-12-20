@@ -465,6 +465,8 @@ const ICONS = {
   wand: '<path d="M4 20L16 8M14 4l.8 1.7 1.7.8-1.7.8L14 9l-.8-1.7-1.7-.8 1.7-.8zM19 10l.6 1.4 1.4.6-1.4.6L19 14l-.6-1.4-1.4-.6 1.4-.6z"/>',
   flipx: '<path d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z"/>',
   flipy: '<path d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>',
 };
 function ibtn(icon, label, onclick, cls = '') {
   const b = h('button', { type: 'button', class: 'ib ' + cls, title: label, onclick });
@@ -608,6 +610,11 @@ function renderCanvasProps(p) {
     else if (props.gradient === null) setC({ background: { type: 'solid', color: props.fill } });
     else if (props.fill) setC({ background: { type: 'solid', color: props.fill } }, key);
   }, 'bg'), h('p', { class: 'hint' }, 'Tip: for a photo background, add an image and send it to the back.')),
+  sec('Guides', h('p', { class: 'hint' }, (doc.guides || []).length ? `${doc.guides.length} guide${doc.guides.length > 1 ? 's' : ''}. Drag one back onto a ruler to remove it.` : 'No guides yet. Drag from the ruler at the top or left of the canvas to add one.'),
+    h('div', { class: 'btns three' },
+      ibtn('del', 'Clear guides', clearGuides, 'danger'),
+      ibtn('centre', 'Centre guides', () => setGuides([...(doc.guides || []), { axis: 'x', pos: doc.width / 2 }, { axis: 'y', pos: doc.height / 2 }])),
+      ibtn(guidesOn ? 'eye' : 'eyeoff', guidesOn ? 'Hide guides' : 'Show guides', () => { toggleGuides(); renderProps(); }))),
   sec('Shortcuts', h('p', { class: 'hint' }, 'Ctrl + / Ctrl − zoom · Shift+click layers to select a range · Ctrl+G group · Ctrl+Z undo · double-click text to edit · drag image files onto the canvas.'), btn('All keyboard shortcuts (F1)', shortcutsDialog)));
 }
 
@@ -822,7 +829,7 @@ function numberBox(title, label, value) {
 
 const SHORTCUTS = [
   ['Tools', [['V', 'Select / move'], ['B', 'Brush'], ['T', 'Add text'], ['R', 'Rectangle'], ['O', 'Ellipse'], ['L', 'Line'], ['[  ]', 'Brush smaller / bigger'], ['Esc', 'Deselect / leave the brush']]],
-  ['View', [['Ctrl +', 'Zoom in'], ['Ctrl −', 'Zoom out'], ['Ctrl 0', 'Fit on screen'], ['Ctrl 1', 'Actual size (100%)'], ['Mouse wheel', 'Zoom at the mouse'], ['Shift + wheel', 'Scroll sideways'], ['Space + drag', 'Move around'], ['Ctrl ;', 'Show / hide guides']]],
+  ['View', [['Ctrl +', 'Zoom in'], ['Ctrl −', 'Zoom out'], ['Ctrl 0', 'Fit on screen'], ['Ctrl 1', 'Actual size (100%)'], ['Mouse wheel', 'Zoom at the mouse'], ['Shift + wheel', 'Scroll sideways'], ['Space + drag', 'Move around'], ['Ctrl ;', 'Show / hide guides'], ['Ctrl Alt ;', 'Clear all guides']]],
   ['Layers', [['Click', 'Select a layer'], ['Shift + click', 'Select every layer from the last one you clicked to this one'], ['Ctrl + click', 'Add or remove one layer'], ['Ctrl A', 'Select all'], ['Ctrl G', 'Group'], ['Ctrl Shift G', 'Ungroup'], ['Ctrl J / Ctrl D', 'Duplicate'], ['Ctrl C / X / V', 'Copy / cut / paste layers'], ['Ctrl ]  /  Ctrl [', 'Forward / backward'], ['Ctrl Shift ]  /  [', 'To front / to back'], ['Ctrl /', 'Lock / unlock'], ['Ctrl ,', 'Hide / show'], ['Del', 'Delete'], ['Arrows', 'Nudge 1px (Shift = 10px)']]],
   ['Design', [['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Ctrl N', 'New design'], ['Ctrl O', 'Home (open a design)'], ['Ctrl S', 'Save (it also saves by itself)'], ['Ctrl E', 'Export'], ['Ctrl Tab', 'Next tab (desktop app)'], ['Ctrl W', 'Close tab (desktop app)'], ['F1 or ?', 'This list']]],
 ];
@@ -965,6 +972,7 @@ document.addEventListener('click', (e) => {
     case 'zoom-out': return setZoom(zoom / 1.25);
     case 'zoom-fit': return fitZoom();
     case 'guides': return toggleGuides();
+    case 'clear-guides': return clearGuides();
     case 'delete-design': return deleteDesign();
     case 'margins': showMargins = !showMargins; b.classList.toggle('on', showMargins); return canvas.requestRenderAll();
     case 'settings': return settingsDialog();
@@ -1021,6 +1029,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (ctrl && e.key === '/') { e.preventDefault(); const ids = selectedIds(); if (!ids.length) return; const lock = !ids.every((id) => layerById(id)?.locked); canvas.discardActiveObject(); commit(ids.map((id) => ({ op: 'update', id, props: { locked: lock } }))); return toast(lock ? 'Locked. Click the padlock in Layers to unlock.' : 'Unlocked.'); }
   if (ctrl && e.key === ',') { e.preventDefault(); const ids = selectedIds(); if (!ids.length) return; const hide = ids.some((id) => layerById(id)?.visible !== false); commit(ids.map((id) => ({ op: 'update', id, props: { visible: !hide } }))); return; }
+  if (ctrl && e.altKey && (e.key === ';' || e.code === 'Semicolon')) { e.preventDefault(); return clearGuides(); }
   if (ctrl && e.key === ';') { e.preventDefault(); return toggleGuides(); }
   if (ctrl && e.key.toLowerCase() === 'g') { e.preventDefault(); return e.shiftKey ? ungroupSelected() : groupSelected(); }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
@@ -1487,7 +1496,13 @@ function toggleGuides() {
   guideLayer.classList.toggle('off', !guidesOn);
   if (!guidesOn) toast('Guides hidden. Ctrl+; shows them again.');
 }
-const setGuides = (list) => commit([{ op: 'canvas', props: { guides: list } }]);
+const setGuides = (list) => { commit([{ op: 'canvas', props: { guides: list } }]); drawGuides(); if (!panelId && !canvas.getActiveObject()) renderProps(); };
+function clearGuides() {
+  const n = (doc.guides || []).length;
+  if (!n) return toast('There are no guides to clear.');
+  setGuides([]);
+  toast(`Cleared ${n} guide${n > 1 ? 's' : ''}. Ctrl+Z brings them back.`);
+}
 function drawGuides() {
   if (!doc) return;
   const st = $('#stage'), ab = $('#artboard');
